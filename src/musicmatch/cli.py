@@ -12,9 +12,9 @@ Ele passa a atuar como um 'Thin Bootstrap' (Inicializador Leve):
 2. Instancia as dependências necessárias e inicializa o 'Harness'.
 3. Inicia o ciclo com 'harness.start()' e, ao sair, grava os Problemas pendentes.
 
-Antes disso, na primeira execução (sem chave e sem .env), pede a chave da API Gemini
-(issue #32); 'musicmatch --setup' repete a pergunta e 'musicmatch --paths' mostra onde
-ficam a configuração e os dados (ADR 0022).
+Before that, on a real first run (no key and no .env yet) it asks for the Gemini API key
+(issue #32); 'musicmatch --setup' asks again and 'musicmatch --paths' shows where the
+settings and data live (ADR 0022).
 """
 
 import argparse

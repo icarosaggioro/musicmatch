@@ -51,8 +51,7 @@ class Harness:
         self.db = database or SQLiteTrackRepository()
         
         # O agente pode ser injetado externamente (ex: em testes) ou instanciado.
-        # Sem chave da API, os comandos de barra continuam funcionando e só o agente fica
-        # desativado (issue #32).
+        # Without an API key the slash commands keep working; only the agent is disabled (#32).
         if agent is not None:
             self.agent = agent
         else:
