@@ -104,11 +104,28 @@ def test_harness_ignores_empty_inputs():
     mock_agent.run.assert_not_called()
     mock_registry.dispatch.assert_called_once_with("/exit", harness.ctx)
 
-def test_harness_initialization_error_when_no_agent():
-    """Testa a captura de erro quando a instanciação do SingleTurnAgent padrão falha."""
+def test_harness_starts_with_a_disabled_agent_when_there_is_no_key():
+    """Issue #32: without GEMINI_API_KEY the slash commands work and only the agent is disabled."""
+    from musicmatch.agent.core import AGENT_DISABLED_MESSAGE, DisabledAgent
+
     mock_ui = MagicMock()
     with patch("musicmatch.harness.loop.SingleTurnAgent", side_effect=ValueError("Chave ausente")):
-        with pytest.raises(ValueError, match="Chave ausente"):
-            Harness(agent=None, ui=mock_ui, database=MagicMock())
-        mock_ui.render_error.assert_called_once()
-        mock_ui.render_info.assert_called_once()
+        harness = Harness(agent=None, ui=mock_ui, database=MagicMock())
+    assert isinstance(harness.agent, DisabledAgent)
+    assert "Chave ausente" in mock_ui.render_info.call_args.args[0]
+
+    with patch("builtins.input", side_effect=["toque algo calmo", "/help", "/exit"]):
+        harness.start()
+    mock_ui.render_event.assert_any_call("ERROR", AGENT_DISABLED_MESSAGE)
+    mock_ui.render_banner.assert_called_once_with(harness.agent.model_name)
+
+
+def test_disabled_agent_keeps_the_model_commands_working():
+    from musicmatch.agent.core import DisabledAgent
+
+    agent = DisabledAgent(model_name="gemini-x")
+    assert agent.get_model() == "gemini-x"
+    agent.set_model("  gemini-y ")
+    assert agent.model_name == "gemini-y"
+    with pytest.raises(ValueError):
+        agent.set_model("  ")

@@ -55,7 +55,7 @@ class SingleTurnAgent:
         self.api_key = api_key or settings.GEMINI_API_KEY
         if not self.api_key:
             raise ValueError(
-                "GEMINI_API_KEY não configurada. Defina a variável de ambiente ou crie um arquivo .env na raiz."
+                "GEMINI_API_KEY não configurada. Rode 'musicmatch --setup' ou defina a variável de ambiente."
             )
         
         self.model_name = model_name or settings.GEMINI_MODEL
@@ -176,3 +176,36 @@ class SingleTurnAgent:
         final_text = response.text or ""
         log("RESPONSE", final_text)
         return final_text
+
+
+AGENT_DISABLED_MESSAGE = (
+    "O agente Gemini está desativado: falta a GEMINI_API_KEY. Os comandos de barra (/help) "
+    "funcionam normalmente. Para usar o agente, saia (/exit) e rode 'musicmatch --setup'."
+)
+
+
+class DisabledAgent:
+    """Stand-in used when no Gemini API key is configured (issue #32).
+
+    Null object: commands that show or change the model keep working, and a natural-language
+    prompt explains how to enable the agent instead of failing.
+    """
+
+    enabled = False
+
+    def __init__(self, model_name: Optional[str] = None) -> None:
+        self.model_name = model_name or settings.GEMINI_MODEL
+
+    def get_model(self) -> str:
+        return self.model_name
+
+    def set_model(self, model_name: str) -> None:
+        cleaned = model_name.strip() if model_name else ""
+        if not cleaned:
+            raise ValueError("O nome do modelo não pode ser vazio.")
+        self.model_name = cleaned
+
+    def run(self, user_prompt: str, log_callback: Optional[Callable[[str, str], None]] = None) -> str:
+        if log_callback:
+            log_callback("ERROR", AGENT_DISABLED_MESSAGE)
+        return AGENT_DISABLED_MESSAGE
