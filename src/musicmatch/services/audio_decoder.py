@@ -30,7 +30,10 @@ from typing import Iterator, Optional
 
 import numpy as np
 
-from musicmatch.config import settings
+from musicmatch.config import APP_PATHS, settings
+
+# Private FFmpeg build the Windows installer puts in the per-user data folder (ADR 0022).
+BUNDLED_FFMPEG_DIR = APP_PATHS.ffmpeg_dir
 
 DEFAULT_SAMPLE_RATE = 44100
 _CHUNK_SECONDS = 2.0
@@ -58,11 +61,16 @@ class PcmFormat:
 
 
 def find_ffmpeg() -> Optional[str]:
-    """Resolves the FFmpeg executable: MUSICMATCH_FFMPEG_PATH override first, then PATH."""
+    """Resolves the FFmpeg executable: MUSICMATCH_FFMPEG_PATH override first, then PATH, then
+    the private build in ``<data folder>/ffmpeg/bin`` that the installer provides."""
     configured = (settings.FFMPEG_PATH or "").strip()
     if configured:
         return configured if Path(configured).is_file() else None
-    return shutil.which("ffmpeg")
+    on_path = shutil.which("ffmpeg")
+    if on_path:
+        return on_path
+    bundled = BUNDLED_FFMPEG_DIR / "bin" / ("ffmpeg.exe" if os.name == "nt" else "ffmpeg")
+    return str(bundled) if bundled.is_file() else None
 
 
 class PcmStream:

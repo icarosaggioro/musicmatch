@@ -1,7 +1,8 @@
 """Test session isolation: tests never touch real data.
 
 1. A throwaway sandbox for the whole session, installed *before* any application code is
-   imported (this module is loaded before the test modules): the catalog database, staging
+   imported (this module is loaded before the test modules): the per-user config and data
+   folder (MUSICMATCH_HOME, so no .env is read), the catalog database, staging
    area, developer log, library config and home folder (so ~/Music/MusicMatch, the default
    Managed Library) all point into it. Setting these variables explicitly also stops a
    developer's .env (python-dotenv never overrides existing variables) from aiming the tests
@@ -29,6 +30,8 @@ REAL_MANAGED_LIBRARY = REAL_HOME / "Music" / "MusicMatch"
 
 SANDBOX = Path(tempfile.mkdtemp(prefix="musicmatch-tests-"))
 SANDBOX_ENV = {
+    # Per-user config and data folder (ADR 0022): also keeps the developer's .env out of the tests.
+    "MUSICMATCH_HOME": str(SANDBOX / "data"),
     "HOME": str(SANDBOX / "home"),  # Path.home() on POSIX
     "USERPROFILE": str(SANDBOX / "home"),  # Path.home() on Windows
     "DATABASE_PATH": str(SANDBOX / "data" / "musicmatch.db"),

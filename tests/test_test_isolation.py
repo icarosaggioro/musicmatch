@@ -56,7 +56,7 @@ def test_guard_reports_a_deleted_root(tmp_path):
 
 
 def test_the_session_runs_in_a_sandbox():
-    from musicmatch.config import settings
+    from musicmatch.config import APP_PATHS, settings
     from musicmatch.services.downloader import audio_downloader_service
     from musicmatch.services.location import library_location_manager
 
@@ -65,6 +65,8 @@ def test_the_session_runs_in_a_sandbox():
         value = Path(getattr(settings, name)).resolve()
         assert value.is_relative_to(sandbox), f"settings.{name} = {value} is outside the test sandbox"
     assert Path.home().resolve().is_relative_to(sandbox)
+    assert APP_PATHS.data_dir.resolve().is_relative_to(sandbox)
+    assert APP_PATHS.env_file.resolve().is_relative_to(sandbox)
     assert library_location_manager.resolve_library_path().resolve().is_relative_to(sandbox)
     assert audio_downloader_service.staging_dir.resolve().is_relative_to(sandbox)
     assert not conftest.PROJECT_ROOT.resolve().is_relative_to(sandbox)
@@ -76,6 +78,7 @@ def test_importing_the_application_creates_no_files(tmp_path):
     target = tmp_path / "would-be-created"
     env = dict(os.environ)
     env.update({
+        "MUSICMATCH_HOME": str(target / "musicmatch-home"),
         "HOME": str(target / "home"), "USERPROFILE": str(target / "home"),
         "DATABASE_PATH": str(target / "data" / "musicmatch.db"),
         "MUSICMATCH_STAGING_DIR": str(target / "data" / "staging"),
