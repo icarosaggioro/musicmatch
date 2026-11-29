@@ -73,7 +73,10 @@ function Invoke-Native([string]$What) {
 }
 
 function Get-Text([string]$Uri) {
-    return (Invoke-WebRequest -Uri $Uri -UseBasicParsing).Content
+    $content = (Invoke-WebRequest -Uri $Uri -UseBasicParsing).Content
+    # Servers that answer application/octet-stream (astral.sh, gyan.dev) give bytes, not text.
+    if ($content -is [byte[]]) { $content = [Text.Encoding]::UTF8.GetString($content) }
+    return $content
 }
 
 function Install-Uv {
@@ -88,7 +91,10 @@ function Install-Uv {
     $installer = Get-Text "https://astral.sh/uv/$UvVersion/install.ps1"
     & ([scriptblock]::Create($installer))
     # The installer updates the user PATH for new windows; make uv usable in this one too.
-    $env:Path = (Join-Path $HOME ".local\bin") + ";" + $env:Path
+    # It installs to UV_INSTALL_DIR, else XDG_BIN_HOME, else ~\.local\bin.
+    foreach ($dir in @($env:UV_INSTALL_DIR, $env:XDG_BIN_HOME, (Join-Path $HOME ".local\bin"))) {
+        if ($dir -and (Test-Path -LiteralPath (Join-Path $dir "uv.exe"))) { $env:Path = "$dir;$env:Path"; break }
+    }
     if (-not (Get-Command uv -ErrorAction SilentlyContinue)) { throw "uv was installed but cannot be found on PATH." }
     Write-Ok "uv installed."
 }
