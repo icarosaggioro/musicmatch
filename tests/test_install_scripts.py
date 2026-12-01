@@ -1,8 +1,13 @@
 """Static checks of the Windows install scripts (issue #32, ADR 0022)."""
 
 import re
+import shutil
+import subprocess
 import tomllib
+import zipfile
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
@@ -55,3 +60,30 @@ def test_scripts_resolve_the_data_folder_like_the_app():
         assert "$env:MUSICMATCH_HOME" in text
         assert 'Join-Path $local "MusicMatch"' in text
         assert 'Join-Path $HOME "AppData\\Local"' in text
+
+
+POWERSHELL = shutil.which("powershell") or shutil.which("pwsh")
+
+
+def _assert_safe_archive(zip_path: Path, destination: Path) -> subprocess.CompletedProcess:
+    """Runs the installer's own Assert-SafeArchive function on a zip file."""
+    text = (SCRIPTS / "install.ps1").read_text(encoding="ascii")
+    function = re.search(r"^function Assert-SafeArchive.*?^}$", text, re.S | re.M).group(0)
+    command = f"$ErrorActionPreference = 'Stop'\n{function}\nAssert-SafeArchive '{zip_path}' '{destination}'"
+    return subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command", command],
+                          capture_output=True, text=True, timeout=60)
+
+
+@pytest.mark.skipif(POWERSHELL is None, reason="PowerShell not installed")
+def test_installer_refuses_archives_that_write_outside_the_destination(tmp_path):
+    safe, evil = tmp_path / "safe.zip", tmp_path / "evil.zip"
+    with zipfile.ZipFile(safe, "w") as archive:
+        archive.writestr("ffmpeg-build/bin/ffmpeg.exe", b"x")
+    with zipfile.ZipFile(evil, "w") as archive:
+        archive.writestr("ffmpeg-build/bin/ffmpeg.exe", b"x")
+        archive.writestr("../escaped.txt", b"x")
+    destination = tmp_path / "unpacked"
+
+    assert _assert_safe_archive(safe, destination).returncode == 0
+    refused = _assert_safe_archive(evil, destination)
+    assert refused.returncode != 0 and "Unsafe path" in refused.stderr + refused.stdout

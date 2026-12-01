@@ -79,6 +79,24 @@ function Get-Text([string]$Uri) {
     return $content
 }
 
+function Assert-SafeArchive([string]$Zip, [string]$Destination) {
+    # Older Microsoft.PowerShell.Archive versions (1.0.1.0 ships with Windows PowerShell 5.1) do not
+    # reject entries such as "..\evil.dll" that would be written outside the destination (zip-slip).
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $root = [IO.Path]::GetFullPath($Destination).TrimEnd('\') + '\'
+    $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
+    try {
+        foreach ($entry in $archive.Entries) {
+            $target = [IO.Path]::GetFullPath([IO.Path]::Combine($root, $entry.FullName))
+            if (-not $target.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "Unsafe path in archive: '$($entry.FullName)'; nothing was installed."
+            }
+        }
+    } finally {
+        $archive.Dispose()
+    }
+}
+
 function Install-Uv {
     Write-Step "Checking uv"
     $uv = Get-Command uv -ErrorAction SilentlyContinue
@@ -159,6 +177,7 @@ function Install-FFmpeg([string]$DataDir) {
         }
         Write-Ok "Checksum verified (SHA-256 $actual)."
         $unpacked = Join-Path $work "unpacked"
+        Assert-SafeArchive $zip $unpacked
         Expand-Archive -LiteralPath $zip -DestinationPath $unpacked
         $build = Get-ChildItem -LiteralPath $unpacked -Directory | Select-Object -First 1
         if (-not $build -or -not (Test-Path -LiteralPath (Join-Path $build.FullName "bin\ffmpeg.exe"))) {
