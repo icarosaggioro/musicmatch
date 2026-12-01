@@ -22,7 +22,7 @@ Ele implementa o padrão de 'Event Loop' (Loop de Eventos), separando três preo
 import logging
 import sys
 from typing import Optional
-from musicmatch.agent.core import SingleTurnAgent
+from musicmatch.agent.core import DisabledAgent, SingleTurnAgent
 from musicmatch.commands.base import CommandContext
 from musicmatch.commands.registry import CommandRegistry
 from musicmatch.config import settings
@@ -50,16 +50,16 @@ class Harness:
         self.registry = registry or CommandRegistry()
         self.db = database or SQLiteTrackRepository()
         
-        # O agente pode ser injetado externamente (ex: em testes) ou instanciado
+        # O agente pode ser injetado externamente (ex: em testes) ou instanciado.
+        # Without an API key the slash commands keep working; only the agent is disabled (#32).
         if agent is not None:
             self.agent = agent
         else:
             try:
                 self.agent = SingleTurnAgent()
             except ValueError as e:
-                self.ui.render_error(f"Erro de Inicialização: {e}")
-                self.ui.render_info("💡 Dica: Configure GEMINI_API_KEY no arquivo .env da raiz.")
-                raise
+                self.agent = DisabledAgent()
+                self.ui.render_info(f"⚠️ Agente Gemini desativado: {e}")
 
         # Playback started by the agent reports to the same screen as the commands.
         set_event_listener(getattr(self.ui, "render_player_event", None))

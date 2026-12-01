@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- One-command Windows install (#32, ADR 0022, interim): `scripts/install.ps1` installs uv if needed, MusicMatch on its own Python 3.14 with the dependency versions locked from `uv.lock`, FFmpeg (SHA-256 verified) when it is not on PATH, and Start-menu shortcuts; running it again upgrades. `scripts/uninstall.ps1` keeps your data unless `-RemoveData` is given (then it goes to the Recycle Bin).
+- First run asks for the Gemini API key (hidden input) and saves it in the per-user `.env`; it can be skipped. `musicmatch --setup` asks again; `musicmatch --paths` shows where the settings and data live.
+- `MUSICMATCH_HOME` puts the `.env` and all data in one chosen folder.
 - `/play <search>` finds the track by title, artist or album; when several match it lists them instead of guessing. `/resume` continues a paused track. `/status` shows what is playing, the position, the volume and the queue size (#9).
 - Agent tool `play_track`: "toque Radio Ga Ga" plays a track from the catalog; when several match the agent offers the options (#9).
 - Developer log (ADR 0019): unforeseen errors, including uncaught exceptions in background threads (playback, analysis) and Python warnings, are written with their traceback to `data/logs/musicmatch.log` (rotating; `LOG_LEVEL`, `MUSICMATCH_LOG_DIR`). The screen shows one line with a reference to find the entry, and the session continues; only a damaged catalog database or exhausted memory ends MusicMatch, after saving the playback state (exit code 1).
@@ -38,6 +41,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Test guard (`tests/test_docs_links.py`) that fails when project docs link to machine-local `file:` paths or to repository files that do not exist.
 
 ### Changed
+- An installed copy (not a source checkout) keeps its settings and data in a per-user folder (`%LOCALAPPDATA%\MusicMatch` on Windows) instead of inside the Python environment, where an upgrade wiped them. A source checkout still uses `<repo>/.env` and `<repo>/data` (#32).
+- Without a Gemini API key MusicMatch starts anyway: slash commands work and only the agent is disabled, with a hint on how to add the key (#32).
+- FFmpeg is also looked up in `<data folder>/ffmpeg/bin`, where the installer puts it (#32).
 - `/audit duplicates` trusts the audio over the tags: analysed tracks are grouped by acoustic similarity (the same recording across encodes and bitrates included) and only tracks without a fingerprint fall back to artist and title. `--tags` keeps the previous behaviour (#28, #30).
 - Importing MusicMatch no longer opens the catalog database or creates the staging folder: the process-wide services open them on first use (ADR 0021).
 - New setting `MUSICMATCH_LIBRARY_CONFIG`: where `/library set-path` persists the chosen library (default unchanged: `data/library_config.json`).

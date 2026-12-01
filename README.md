@@ -71,41 +71,73 @@ The project follows a didactic, incremental **Walking Skeleton** strategy: estab
 
 ## 🚀 Getting Started
 
-### Prerequisites
-- **Python 3.14.6 or higher** installed.
-- **FFmpeg** on the `PATH` (or `MUSICMATCH_FFMPEG_PATH` in `.env`) — required for downloads and for playing/analysing M4A/AAC, Opus, WMA and AIFF files. Without it, MP3, FLAC, OGG and WAV still play and are analysed through the decoders bundled with `miniaudio`.
-- An audio output device. No extra audio libraries are needed on Windows, macOS or Linux. On headless machines, set `MUSICMATCH_AUDIO_BACKEND=null` to run playback without sound.
-- A **Google AI Studio** Gemini API Key — obtain for free at [aistudio.google.com](https://aistudio.google.com/).
-
-### 1. Clone the Repository
-```bash
-git clone https://github.com/icarosaggioro/musicmatch.git
-cd musicmatch
-```
-
-### 2. Create and Activate Virtual Environment
-On Windows (PowerShell):
+### Install on Windows (one command)
+Works on 64-bit Windows 10 and 11, on a normal user account (no administrator rights, no Python needed beforehand). Open **PowerShell** (Start menu → type `PowerShell`) and paste:
 ```powershell
-python -m venv .ve
-.\.ve\Scripts\Activate.ps1
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/icarosaggioro/musicmatch/main/scripts/install.ps1 | iex"
 ```
+The installer ([`scripts/install.ps1`](scripts/install.ps1)) takes a few minutes the first time. It:
+1. installs [uv](https://docs.astral.sh/uv/), the Python package manager, if it is missing;
+2. installs MusicMatch with its own Python 3.14 and the tested dependency versions;
+3. downloads FFmpeg (needed for M4A/AAC, Opus, WMA and AIFF files) unless you already have it;
+4. adds a **MusicMatch** shortcut to the Start menu and the `musicmatch` command to new terminal windows.
 
-### 3. Install Dependencies
-Install in editable mode (`-e`) with all development and testing dependencies:
-```powershell
-pip install -e ".[dev]"
-```
+**First start.** MusicMatch asks for a **Gemini API key** for its AI agent. Create one for free at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and paste it; it is not shown on screen. You can press Enter to skip: every slash command (`/scan`, `/play`, `/help`, …) works without a key, and `musicmatch --setup` asks again later.
 
-### 4. Configure Environment Variables
-Copy the example environment file and insert your Gemini API key:
+**Upgrade.** Run the same command again. Your catalog, playlists and settings are kept.
+
+**Uninstall.** Start menu → **Uninstall MusicMatch**. It removes the app and keeps your data. To delete the data too (it goes to the Recycle Bin), run:
 ```powershell
-cp .env.example .env
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\MusicMatch\uninstall.ps1" -RemoveData
 ```
-Edit `.env`:
+Your music files are never touched. uv and its Python stay installed for other tools.
+
+**Installing a branch or tag** (for testing before a merge):
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/icarosaggioro/musicmatch/main/scripts/install.ps1))) -Ref feat/32-windows-install
+```
+This installer is an interim solution ([ADR 0022](docs/adr/0022-per-user-data-folder-and-interim-windows-install-script.md)); a full setup wizard is planned in [issue #33](https://github.com/icarosaggioro/musicmatch/issues/33).
+
+### Where your data lives
+| Copy of MusicMatch | Settings (`.env`) and data (catalog, logs, staging, library choice) |
+| --- | --- |
+| Installed (the installer, `uv tool install`, `pip install`) | `%LOCALAPPDATA%\MusicMatch` on Windows · `~/Library/Application Support/MusicMatch` on macOS · `~/.local/share/musicmatch` on Linux |
+| Source checkout (development) | `<repo>/.env` and `<repo>/data` |
+| Either, with `MUSICMATCH_HOME` set in the environment | that folder |
+
+`musicmatch --paths` prints the folders in use. Reinstalling or upgrading never touches them.
+
+**Moving an existing catalog** from a git clone (for example after `uv tool install --editable`) into an installed copy: close MusicMatch, install with the command above, then copy the clone's `data` folder contents and its `.env` into the per-user folder:
+```powershell
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\MusicMatch" | Out-Null
+Copy-Item -Recurse "<clone>\data\*" "$env:LOCALAPPDATA\MusicMatch\"
+Copy-Item "<clone>\.env" "$env:LOCALAPPDATA\MusicMatch\.env"
+```
+Check with `musicmatch --paths` and `/library` before deleting the clone. A `.env` that sets `DATABASE_PATH` or other paths still wins: remove those lines to use the per-user folder.
+
+### Configuration
+Optional settings go in the `.env` file shown by `musicmatch --paths` (see [`.env.example`](.env.example)):
 ```env
 GEMINI_API_KEY=your_gemini_api_key_here
 GEMINI_MODEL=gemini-3.6-flash
 LOG_LEVEL=INFO
+```
+- **FFmpeg** is looked up in `MUSICMATCH_FFMPEG_PATH`, then on `PATH`, then in the installer's private copy (`<data folder>\ffmpeg`). Without it, MP3, FLAC, OGG (Vorbis) and WAV still play and are analysed through the decoders bundled with `miniaudio`.
+- **Audio output** needs no extra libraries on Windows, macOS or Linux. On headless machines, set `MUSICMATCH_AUDIO_BACKEND=null` to run playback without sound.
+
+### For developers (source checkout)
+Prerequisites: **Python 3.14.6 or higher**, git, and optionally FFmpeg on the `PATH`.
+```powershell
+git clone https://github.com/icarosaggioro/musicmatch.git
+cd musicmatch
+python -m venv .ve
+.\.ve\Scripts\Activate.ps1
+pip install -e ".[dev]"
+cp .env.example .env   # then add GEMINI_API_KEY, or let the first run ask for it
+```
+A checkout keeps its `.env` and `data/` inside the repository, so development data never mixes with an installed copy. To try the installer from a checkout, run `powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -Source .`. After changing dependencies, regenerate the installer's locked versions (a test fails until you do):
+```powershell
+uv export --no-dev --no-hashes --no-emit-project --no-header --no-annotate -o scripts/install-constraints.txt
 ```
 
 ---
@@ -221,6 +253,7 @@ All architectural decisions and research references are persisted and versioned 
   - [ADR 0019](docs/adr/0019-diagnostics-developer-log-issue-register-and-thread-safe-reporting.md): Diagnostics: Developer Log, Issue Register, and Thread-Safe Reporting.
   - [ADR 0020](docs/adr/0020-issue-auto-resolution-and-remedies.md): Issue Auto-Resolution and Remedies (proposed).
   - [ADR 0021](docs/adr/0021-test-isolation-session-sandbox-and-filesystem-guard.md): Test Isolation: Session Sandbox, Side-Effect-Free Imports, and a Filesystem Guard.
+  - [ADR 0022](docs/adr/0022-per-user-data-folder-and-interim-windows-install-script.md): Per-User Data Folder and an Interim Windows Install Script (proposed, interim).
 
 ---
 

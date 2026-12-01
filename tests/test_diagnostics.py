@@ -520,9 +520,9 @@ def test_the_entry_point_wires_diagnostics_and_propagates_the_exit_code(tmp_path
     with patch.object(cli, "configure_logging", return_value=tmp_path / "log"), \
             patch.object(cli, "Harness", return_value=harness), \
             patch.object(cli, "configure_issue_reporter") as configure, \
-            patch.object(cli, "shutdown_issue_reporter") as shutdown:
+            patch.object(cli, "shutdown_issue_reporter") as shutdown,             patch.object(cli.first_run, "needs_first_run", return_value=False):
         with pytest.raises(SystemExit) as exited:
-            cli.main()
+            cli.main([])
     assert exited.value.code == 1
     configure.assert_called_once_with(str(tmp_path / "musicmatch.db"))
     shutdown.assert_called_once()
