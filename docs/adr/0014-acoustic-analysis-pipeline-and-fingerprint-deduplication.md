@@ -47,7 +47,7 @@ The roadmap's `AudioDSPService` is split into these pieces.
 
 ### 4. Signal metrics
 - **Loudness (EBU R128 / ITU-R BS.1770-4)**: integrated loudness with absolute (−70 LUFS) and relative (−10 LU) gating, Loudness Range (EBU Tech 3342), and sample peak. K-weighting coefficients are derived for any sample rate from the analog prototype (libebur128 parameters) and match the 48 kHz reference table. The meter is streaming: 400 ms blocks are the mean of four 100 ms steps, and 3 s short-term windows are the mean of thirty.
-- **Tempo**: half-wave rectified spectral flux, then autocorrelation weighted by a log-normal prior (120 BPM, one octave). The period is refined with up to 16 of its multiples for sub-BPM precision. An impulsiveness gate (onset-envelope kurtosis ≥ 6) makes drones, pads and vibrato report *no* tempo instead of a confident artefact. The catalog `bpm` is only overwritten when confidence ≥ 0.2; otherwise the tag value stays.
+- **Tempo**: half-wave rectified spectral flux, then autocorrelation weighted by a log-normal prior (120 BPM, one octave). The period is refined with up to 16 of its multiples for sub-BPM precision. An impulsiveness gate (onset-envelope kurtosis ≥ 6) makes drones, pads and vibrato report *no* tempo instead of a confident artefact. The catalog `bpm` is only written when confidence ≥ 0.2 and the value there did not come from a tag: `tracks.bpm_source` records `tag`, `default` (placeholder) or `dsp` (measured), and is `NULL` for tracks cataloged before it existed (treated as a placeholder only when `bpm` is 120). Tags are never overwritten; the measurement is always kept in `track_analysis` (issue #29).
 - **Key**: 8192-sample spectra between 55 Hz and 2 kHz, tuning estimated from spectral peaks (A = 432 Hz reads as about −32 cents and is compensated), mildly compressed chroma, and correlation with the 24 Krumhansl–Kessler profiles. Keys are stored as names (`A minor`) and rendered with Camelot codes (`8A`) for harmonic mixing.
 - **Waveform Summary** (see CONTEXT.md): up to 1,000 peak/RMS points stored as 8-bit blobs. It is nearly free during the decode pass and lets a future GUI draw overviews without decoding anything again.
 
@@ -60,7 +60,7 @@ The fingerprint is a time-smoothed variant of the Haitsma–Kalker robust hash:
 
 Fingerprints are compared by **bit error rate (BER)** at the best frame offset; `similarity = 1 − 2·BER`.
 
-**Why not Chromaprint (`fpcalc`) for deduplication?** It adds a second native binary on Windows and a second decode of every file. Fuzzy matching also needs raw integer fingerprints, which pyacoustid exposes only through `libchromaprint`. `pyacoustid` stays a dependency for a future AcoustID/MusicBrainz metadata lookup. Fingerprints are stored with an algorithm identifier, so the algorithm can be replaced (for example by the Rust engine) without ambiguity.
+**Why not Chromaprint (`fpcalc`) for deduplication?** (Accepted by the project owner, amending issue #28.) It adds a second native binary on Windows and a second decode of every file. Fuzzy matching also needs raw integer fingerprints, which pyacoustid exposes only through `libchromaprint`. `pyacoustid` stays a dependency for a future AcoustID/MusicBrainz metadata lookup. Fingerprints are stored with an algorithm identifier, so the algorithm can be replaced (for example by the Rust engine) without ambiguity.
 
 **Validation** on real recordings re-encoded with FFmpeg (FLAC, MP3 320/128/64 kbps at 22 kHz, AAC 96 kbps, Opus 48 kbps, Vorbis q2, mono, −6 dB plus a 37 ms shift, and 1.3 s of added silence): BER ≤ 0.09 in every case. Arbitrary sub-frame misalignments stayed ≤ 0.11. Different songs measured ≥ 0.47. Different passages of the same song measured ≥ 0.37, except a passage the track itself repeats bar-for-bar (0.30). The hardest synthetic negative is the same backing track with a different melody (≈ 0.30).
 
@@ -71,14 +71,14 @@ Fingerprints are compared by **bit error rate (BER)** at the best frame offset; 
   2. Prefilter: one vectorized XOR/popcount (`np.bitwise_count`) over a mid-track window at ±6 frames, per track, against all of its neighbours.
   3. Verification: full-overlap BER with a ±32-frame offset search.
   4. Union-find clustering. Each group reports its lowest pairwise similarity.
-- Both strategies reuse the ADR 0013 quality heuristic: prefer the available file with the highest bitrate, so lossless masters are kept over lossy copies. Tag-based grouping remains the default, so `/audit duplicates` behaves as before.
+- Both strategies reuse the ADR 0013 quality heuristic: prefer the available file with the highest bitrate, so lossless masters are kept over lossy copies. The audio comes first: by default, analysed tracks are grouped by fingerprint and only tracks without one fall back to tags, so two recordings with equal tags but different audio (live and studio) are never grouped. `--tags` forces tag grouping (issue #28).
 
 ### 7. Storage and lifecycle
 - A `track_analysis` table (one row per track) holds the measurements, fingerprint and waveform blobs, the `analysis_version`, and the **analysis stamp**: the catalog `file_mtime`/`file_size` the analysis describes. Blobs stay out of the hot `SELECT * FROM tracks` paths (`/list`, `/search`, stat-cache).
 - Foreign key `ON DELETE CASCADE`: when the scanner re-persists a modified file (`INSERT OR REPLACE`), or a track is unindexed or deleted, the stale analysis disappears with it.
   > *Amended by [ADR 0016](0016-persistent-play-queue-resume-and-play-counting.md)*: re-persistence is now an upsert that keeps play counters and queue entries; `insert_batch` deletes the analysis whose stamp no longer matches the file explicitly, so the observable behaviour is unchanged.
 - `ON UPDATE CASCADE`: Fast Relocation and `/library reorganize` rewrite `tracks.id`, and the analysis follows. `relocate_track` also rebases the stamp when the analysis was current, so moved files are not re-decoded (ADR 0009).
-- Headline metrics are projected onto `tracks` (`lufs`, `musical_key`, and `bpm` when confident), so `/search`, BPM filters, FTS queries and the agent's `search_tracks` tool use real values without joins. Existing databases gain the `musical_key` column and the new table through the idempotent migration in `init_db`.
+- Headline metrics are projected onto `tracks` (`lufs`, `musical_key`, and `bpm` when confident and not from a tag), so `/search`, BPM filters, FTS queries and the agent's `search_tracks` tool use real values without joins. Existing databases gain the `musical_key` and `bpm_source` columns and the new table through the idempotent migration in `init_db`.
 - Outcomes: `OK` and `ERROR` (undecodable or corrupt, including unexpected DSP exceptions) are persisted. `ERROR` is not retried until the file changes, the version is bumped, or `--force` is used. `SKIPPED` (file missing on disk, format unsupported without FFmpeg) is **never** persisted, so reconnecting a drive or installing FFmpeg resumes naturally.
 
 ### 8. Concurrency and GUI readiness
@@ -91,6 +91,7 @@ Fingerprints are compared by **bit error rate (BER)** at the best frame offset; 
 - **Real metrics**: loudness matches FFmpeg's `ebur128` reference within 0.05 LU on real material. Tempo on steady material is exact to a few hundredths of a BPM. Key detection passes all 24 keys on tonal test material and is stable across codecs.
 - **Duplicates by sound, not by name**: retagged, renamed, transcoded and re-ripped copies are grouped, and the best copy is recommended.
 - **Scans stay fast**: `/scan` never decodes audio. Analysis is opt-in, incremental, parallel and resumable.
+- **Schema migration**: columns and tables are added by the idempotent column list in `schema.apply_schema`; `PRAGMA user_version` was not adopted, since every change so far is additive.
 - **Dependencies**: NumPy (≥ 2.0 for `bitwise_count`) and SciPy become runtime dependencies. FFmpeg is needed for non-WAV formats (already needed for downloads).
 
 ### Known limitations
