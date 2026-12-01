@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [Unreleased]
+
+## [0.3.0] - 2026-12-01
 ### Added
 - One-command Windows install (#32, ADR 0022, interim): `scripts/install.ps1` installs uv if needed, MusicMatch on its own Python 3.14 with the dependency versions locked from `uv.lock`, FFmpeg (SHA-256 verified) when it is not on PATH, and Start-menu shortcuts; running it again upgrades. `scripts/uninstall.ps1` keeps your data unless `-RemoveData` is given (then it goes to the Recycle Bin).
 - First run asks for the Gemini API key (hidden input) and saves it in the per-user `.env`; it can be skipped. `musicmatch --setup` asks again; `musicmatch --paths` shows where the settings and data live.
@@ -116,6 +118,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Architecture Documentation**:
   - ADRs 0001 to 0009 recording every foundational decision of the system.
 
-[Unreleased]: https://github.com/icarosaggioro/musicmatch/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/icarosaggioro/musicmatch/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/icarosaggioro/musicmatch/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/icarosaggioro/musicmatch/releases/tag/v0.1.0

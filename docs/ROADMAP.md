@@ -1,9 +1,9 @@
 # Functional Roadmap: Next Real Features
 
 > **Project**: MusicMatch
-> **Formalized**: September 2026 (status last updated November 2026)
+> **Formalized**: September 2026 (status last updated December 2026)
 > **Status**: Approved for planning
-> **Architectural reference**: Builds on ADRs 0001 to 0021 and the engineering studies in `docs/`
+> **Architectural reference**: Builds on ADRs 0001 to 0022 and the engineering studies in `docs/`
 
 ---
 
@@ -23,8 +23,8 @@ With the data, persistence and harness foundations validated, this document defi
 | Front | Status | Tracking |
 | :--- | :--- | :--- |
 | **Front 1: Web Ingestion & Safe Download (`yt-dlp`)** | ✅ Delivered in 0.2.0 (`/download`, `/staging`, `/promote`) | PRs #1, #2 · leftovers (`/inspect-url`, `download_track` agent tool): issue #13 |
-| **Front 2: Acoustic DSP Engine & Real Fingerprinting** | 🚧 In progress: `/analyze` and `/audit duplicates --exact \| --fuzzy` work; open criteria in the issues | [ADR 0014](adr/0014-acoustic-analysis-pipeline-and-fingerprint-deduplication.md) · issues #28, #29, #30 (epic #11) |
-| **Front 3: Terminal Audio Playback (Player Engine)** | 🚧 In progress: playback, persistent queue and saved playlists work; open criteria in the issue | [ADR 0015](adr/0015-cross-platform-audio-playback-engine-and-play-queue.md) to [0018](adr/0018-saved-playlists-m3u-import-export-and-playlist-commands.md) · issue #9 |
+| **Front 2: Acoustic DSP Engine & Real Fingerprinting** | ✅ Delivered in 0.3.0 (`/analyze`, `/audit duplicates` by audio, LUFS/BPM/key) | [ADR 0014](adr/0014-acoustic-analysis-pipeline-and-fingerprint-deduplication.md) · issues #28, #29, #30 (epic #11) |
+| **Front 3: Terminal Audio Playback (Player Engine)** | ✅ Delivered in 0.3.0 (`/play`, queue, playlists); seek: issue #39 | [ADR 0015](adr/0015-cross-platform-audio-playback-engine-and-play-queue.md) to [0018](adr/0018-saved-playlists-m3u-import-export-and-playlist-commands.md) · issue #9 |
 | **Front 4: Vibe Curation & Semantic Search (Gemini)** | ⏳ Planned | Issue #10 |
 | **Front 5: Library Auditor, Consolidation & Safe Deletion** | ✅ Delivered in 0.2.0 (`/audit`, `/delete`, `/prune`, `/retag`, `/unindex`, `/library import \| reorganize`) | ADR 0013 |
 | **Front 6: Multi-Turn Conversational Session & Subagents** | ⏳ Planned | Issue #12 |
@@ -97,7 +97,7 @@ As described in the reports [`docs/YT-DLP_TECHNICAL_REPORT.md`](YT-DLP_TECHNICAL
 
 ### Front 2: Acoustic DSP Engine and Real Fingerprinting
 
-**Status:** 🚧 In progress (issues #28, #29 and #30; epic #11). Analysis is a separate `/analyze` step and detailed results live in the `track_analysis` table ([ADR 0014](adr/0014-acoustic-analysis-pipeline-and-fingerprint-deduplication.md)).
+**Status:** ✅ Delivered in 0.3.0 (issues #28, #29 and #30; epic #11). Analysis is a separate `/analyze` step and detailed results live in the `track_analysis` table ([ADR 0014](adr/0014-acoustic-analysis-pipeline-and-fingerprint-deduplication.md)).
 
 #### Goal
 Replace provisional audio metrics with real analysis of the audio signal, enabling acoustic deduplication and recommendations grounded in the physics of sound.
@@ -128,7 +128,7 @@ Today `bpm` depends on manual ID3 tags (or defaults to `120.0`) and `lufs` (loud
 
 ### Front 3: Integrated Terminal Audio Playback (Player Engine)
 
-**Status:** 🚧 In progress (issue #9). Output through `miniaudio` ([ADR 0015](adr/0015-cross-platform-audio-playback-engine-and-play-queue.md)); persistent queue (ADR 0016), queue modes (ADR 0017) and saved playlists (ADR 0018) are in place.
+**Status:** ✅ Delivered in 0.3.0 (issue #9; seek follows in #39). Output through `miniaudio` ([ADR 0015](adr/0015-cross-platform-audio-playback-engine-and-play-queue.md)); persistent queue (ADR 0016), queue modes (ADR 0017) and saved playlists (ADR 0018) are in place.
 
 #### Goal
 Let the user play tracks directly from the MusicMatch interface, with transport controls, a play queue and a visual progress indicator.
@@ -263,10 +263,10 @@ Evolve the single-turn agent ([ADR 0003](adr/0003-didactic-incremental-evolution
 | Order | Feature Front | User Impact | Complexity | Main Dependencies | Status |
 | :---: | :--- | :---: | :---: | :--- | :--- |
 | **1** | **Front 1: Web Ingestion (`yt-dlp`)** | 🟢 High | 🟡 Medium | `yt-dlp`, `ffmpeg` | ✅ Delivered |
-| **2** | **Front 3: Audio Playback (Player)** | 🟢 High | 🟡 Medium | `miniaudio` / sound backend | ⏳ Next |
+| **2** | **Front 3: Audio Playback (Player)** | 🟢 High | 🟡 Medium | `miniaudio` / sound backend | ✅ Delivered in 0.3.0 |
 | **3** | **Front 5: Auditor & Purge (ADR 0009)** | 🟡 Medium | 🟢 Low | SQLite / existing schema | ✅ Delivered |
 | **4** | **Front 4: Vibe Curation & AI** | 🟢 High | 🟡 Medium | `google-genai` / Gemini API | ⏳ Planned |
-| **5** | **Front 2: DSP Engine & Fingerprint** | 🟢 High | 🔴 High | `pyacoustid`, audio libraries | ⏳ Planned |
+| **5** | **Front 2: DSP Engine & Fingerprint** | 🟢 High | 🔴 High | `pyacoustid`, audio libraries | ✅ Delivered in 0.3.0 |
 | **6** | **Front 6: Multi-Turn Session & Subagents** | 🟡 Medium | 🟡 Medium | `google-genai` chats / SDK | ⏳ Planned |
 
 ---
