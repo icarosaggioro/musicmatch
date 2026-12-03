@@ -1,8 +1,10 @@
 """Playlists (ADR 0018): storage rules, M3U import/export, queue loading and the '/playlist-<action>' commands."""
 
+import ntpath
 import os
 import sqlite3
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -14,6 +16,7 @@ from musicmatch.commands.registry import CommandRegistry, split_command_line
 from musicmatch.domain.models import Track
 from musicmatch.domain.player import PlayerState, PlayerStatus
 from musicmatch.domain.playlist import InvalidPlaylistName, normalize_playlist_name, playlist_name_key
+from musicmatch.services import playlists as playlists_module
 from musicmatch.services.playlists import PlaylistFileError, PlaylistService, parse_m3u, playlist_file_stem
 from musicmatch.storage.playlist_repo import PlaylistNameTaken
 from musicmatch.storage.sqlite_repo import SQLiteTrackRepository
@@ -154,6 +157,26 @@ def test_m3u_parser_handles_extinf_relative_paths_urls_and_encodings(tmp_path):
     legacy = tmp_path / "legacy.m3u"  # Windows players write classic .m3u in the ANSI code page
     legacy.write_bytes("#EXTINF:10,Beyoncé - Halo\nhalo.mp3\n".encode("cp1252"))
     assert parse_m3u(legacy)[0].artist == "Beyoncé"
+
+
+@pytest.mark.parametrize("rooted_is_absolute", [True, False], ids=["isabs-python-3.12", "isabs-python-3.13+"])
+def test_windows_playlist_entries_resolve_the_same_on_every_python_version(monkeypatch, rooted_is_absolute):
+    # Applies Windows path rules on any OS. os.path.isabs("\\opt\\x") is True on Python 3.12
+    # and False from 3.13 on; a rooted entry must take the playlist's drive either way (#50).
+    def isabs(path: str) -> bool:
+        drive, rest = ntpath.splitdrive(path)
+        rooted = rest[:1] in ("\\", "/")
+        return rooted and (bool(drive) or rooted_is_absolute)
+
+    windows_path = SimpleNamespace(isabs=isabs, join=ntpath.join, normpath=ntpath.normpath)
+    monkeypatch.setattr(playlists_module, "os", SimpleNamespace(path=windows_path, sep="\\"))
+    base = PureWindowsPath(r"C:\Lists\sub")
+
+    assert playlists_module._local_path(r"\opt\My Music\a.mp3", base) == r"C:\opt\My Music\a.mp3"
+    assert playlists_module._local_path("/opt/b.mp3", base) == r"C:\opt\b.mp3"
+    assert playlists_module._local_path(r"D:\Music\c.mp3", base) == r"D:\Music\c.mp3"
+    assert playlists_module._local_path(r"\\nas\share\d.mp3", base) == r"\\nas\share\d.mp3"
+    assert playlists_module._local_path(r"..\Music\e.mp3", base) == r"C:\Lists\Music\e.mp3"
 
 
 # ----------------------------------------------------------------------
