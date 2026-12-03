@@ -1,6 +1,6 @@
 # MusicMatch
 
-MusicMatch is an AI-native local music management, curation, and DSP playback system designed for high-performance indexing of large-scale audio libraries on Windows.
+MusicMatch is an offline local music management, curation, and DSP playback system designed for high-performance indexing of large-scale audio libraries on Windows. Curation is rules-based and uses MusicMatch's own acoustic analysis (ADR 0023); the Gemini agent is a legacy, optional feature.
 
 ## Language
 

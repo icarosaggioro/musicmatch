@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [Unreleased]
+### Changed
+- Direction (ADR 0023, #44): the next feature is an offline, rules-based Mood Curator (ROADMAP Front 4, #10) instead of Gemini "vibe" curation, followed by a Mixer with beat-matched transitions (#45). The Gemini agent and the web downloader are now legacy, optional features; the multi-turn Gemini session (Front 6) is deferred.
 
 ## [0.3.0] - 2026-12-01
 ### Added
