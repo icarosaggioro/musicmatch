@@ -18,7 +18,7 @@ description = "AI-Native local music management, curation, and DSP playback syst
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.14.6"
+requires-python = ">=3.12"
 authors = [
     { name = "Icaro Saggioro", email = "icaro.saggioro@gmail.com" }
 ]

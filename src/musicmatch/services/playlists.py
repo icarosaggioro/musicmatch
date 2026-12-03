@@ -77,9 +77,10 @@ def _local_path(raw: str, base_dir: Path) -> str:
         path = raw
     if os.sep == "/":
         path = path.replace("\\", "/")  # playlists written on Windows
-    if not os.path.isabs(path):
-        path = os.path.join(str(base_dir), path)
-    return os.path.normpath(path)
+    # join() keeps an absolute path and gives a rooted Windows path (\opt\x) the playlist's
+    # drive. Testing os.path.isabs() first would not: it says True for rooted paths on
+    # Python 3.12 and False from 3.13 on.
+    return os.path.normpath(os.path.join(str(base_dir), path))
 
 
 def _parse_extinf(line: str) -> Tuple[Optional[float], Optional[str], Optional[str]]:

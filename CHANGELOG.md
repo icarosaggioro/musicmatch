@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [Unreleased]
+### Changed
+- Minimum supported Python is now 3.12 (was 3.14.6); CI runs on Python 3.12, the installer accepts any Python from 3.12 to 3.14, and `/library` shows the running Python version (#50).
+
+### Fixed
+- M3U import: a rooted path without a drive (`/music/a.mp3`) in a playlist on Windows now takes the playlist's drive on every Python version; on Python 3.12 the drive was lost (#50).
 
 ## [0.3.1] - 2026-12-03
 ### Changed

@@ -3,7 +3,7 @@
 > **Offline Local Music Management, Curation & DSP Playback System**  
 > A hands-on, educational engineering laboratory exploring Digital Signal Processing (DSP), music curation and Modern Systems Architecture.
 
-[![Python 3.14+](https://img.shields.io/badge/python-3.14%2B-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
 [![CI](https://github.com/icarosaggioro/musicmatch/actions/workflows/ci.yml/badge.svg)](https://github.com/icarosaggioro/musicmatch/actions/workflows/ci.yml)
 [![Architecture](https://img.shields.io/badge/architecture-Harness%20%7C%20Pydantic%20V2-orange.svg)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -39,7 +39,7 @@ The project follows a didactic, incremental **Walking Skeleton** strategy: estab
 │    └── Event Loop (Routing: Harness Commands vs Natural Language Prompts)    │
 │                             │ (Direct In-Process or WebSockets / REST IPC)   │
 │                             ▼                                                │
-│  [ Orchestration & AI Layer - Python 3.14.6 ]                                │
+│  [ Orchestration & AI Layer - Python 3.12+ ]                                 │
 │    ├── Google GenAI SDK: Gemini agent (legacy, optional, ADR 0023)           │
 │    ├── Pydantic V2 (Domain Models, Runtime Validation & JSON Schemas)        │
 │    ├── SingleTurnAgent (ReAct reasoning loop with live observability)        │
@@ -58,7 +58,7 @@ The project follows a didactic, incremental **Walking Skeleton** strategy: estab
 
 ## 🛠️ Technology Stack
 
-- **Language & Runtime**: Python 3.14.6 or higher
+- **Language & Runtime**: Python 3.12 or higher (CI runs on 3.12)
 - **Diagnostics (ADR 0019)**: unforeseen errors from any thread are written with their traceback to a rotating developer log (`data/logs/musicmatch.log`) and shown as one line with a reference, and the session continues (only a damaged database or exhausted memory ends it, gracefully); foreseen resource problems go to a persistent, de-duplicated Issue register fed through a single, non-blocking writer thread
 - **Playback Persistence & Play Counts (ADR 0016)**: the queue (played tracks included), the paused position and the volume survive restarts; per-track and total play counters increase once a track has actually been heard for 60 seconds
 - **Audio Playback (ADR 0015)**: `miniaudio` output (WASAPI/DirectSound on Windows, Core Audio on macOS, PulseAudio/ALSA/JACK on Linux) fed by the FFmpeg decoding pipeline, with an in-memory play queue
@@ -83,7 +83,7 @@ powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/ica
 ```
 The installer ([`scripts/install.ps1`](scripts/install.ps1)) takes a few minutes the first time. It:
 1. installs [uv](https://docs.astral.sh/uv/), the Python package manager, if it is missing;
-2. installs MusicMatch with its own Python 3.14 and the tested dependency versions;
+2. installs MusicMatch with its own Python and the tested dependency versions;
 3. downloads FFmpeg (needed for M4A/AAC, Opus, WMA and AIFF files) unless you already have it;
 4. adds a **MusicMatch** shortcut to the Start menu and the `musicmatch` command to new terminal windows.
 
@@ -131,7 +131,7 @@ LOG_LEVEL=INFO
 - **Audio output** needs no extra libraries on Windows, macOS or Linux. On headless machines, set `MUSICMATCH_AUDIO_BACKEND=null` to run playback without sound.
 
 ### For developers (source checkout)
-Prerequisites: **Python 3.14.6 or higher**, git, and optionally FFmpeg on the `PATH`.
+Prerequisites: **Python 3.12 or higher**, git, and optionally FFmpeg on the `PATH`.
 ```powershell
 git clone https://github.com/icarosaggioro/musicmatch.git
 cd musicmatch

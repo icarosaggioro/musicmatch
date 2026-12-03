@@ -23,7 +23,7 @@ The project is conceived and driven from the combined viewpoint of two engineeri
   * Hybrid execution: cloud models (Gemini 3.6 Flash / 3.1 Pro) and local on-device models (Gemma 4 family via LiteRT/GPU).
 
 ### C. Confirmed Technology Stack
-* **Orchestration & Backend Language**: **Python 3.14.6**
+* **Orchestration & Backend Language**: **Python 3.12+**
   * Responsible for agent orchestration with the **Google Antigravity SDK**, AI integrations with `google-genai`, and the local service layer (FastAPI / WebSockets).
 * **High-Performance & DSP Language**: **Rust**
   * Responsible for critical disk I/O (multi-threaded scanning of 100k files with Rayon), tag/header reading (`lofty`/`symphonia`), numerical DSP algorithms (BPM, LUFS, mini-waveforms with SIMD) and very fast SQLite access.
@@ -49,7 +49,7 @@ The project is conceived and driven from the combined viewpoint of two engineeri
 │    └── Event Loop (Routing Commands vs Natural Language)                     │
 │                             │ (Direct Call or WebSockets / REST IPC)         │
 │                             ▼                                                │
-│  [ Orchestration & AI Layer - Python 3.14.6 ]                                │
+│  [ Orchestration & AI Layer - Python 3.12+ ]                                 │
 │    ├── Google Antigravity SDK (Main Agent and Autonomous Subagents)          │
 │    ├── Google GenAI SDK (Gemini 3.6 Flash / 3.1 Pro Multimodal)              │
 │    ├── Pydantic V2 (Domain Models, Validation and JSON Schemas)              │
