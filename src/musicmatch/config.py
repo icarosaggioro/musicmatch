@@ -91,7 +91,8 @@ load_dotenv(ENV_FILE)
 class Settings:
     """Configurações globais da aplicação."""
 
-    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+    # No default: an unset key is None, and the agent is then disabled (issue #32).
+    GEMINI_API_KEY: Optional[str] = os.getenv("GEMINI_API_KEY")
     GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.6-flash")
     # Developer log (ADR 0019): unforeseen errors with tracebacks, rotating text file.
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")

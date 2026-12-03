@@ -91,8 +91,8 @@ A file name with bytes that are not valid UTF-8 cannot be stored in SQLite. It i
 
 ## Consequences
 - Every bug leaves a traceback, from any thread, findable from a reference on screen. A bug in one command no longer costs the session.
-- Resource problems are persistent, de-duplicated and reviewable, and they don't flood the screen.
-- Services have one way to report problems (`report_issue`) that is safe from any thread and cannot block playback.
+- Resource problems are stored once per cause, listed by `/issue`, and they don't flood the screen.
+- Services have one way to report problems (`report_issue`); it can be called from any thread and never blocks playback.
 - The first wave covers the scanner, player, analysis, playlists and deletion/promotion. The remaining commands' ad-hoc messages are migrated incrementally.
 
 ### Known limitations
