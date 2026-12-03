@@ -30,7 +30,7 @@ Every entry is reordered, including the ones already played in this pass. Entrie
 
 | Operation | The anchor | Playback continues |
 | :--- | :--- | :--- |
-| `/queue-sort` | Stays where the sort puts it. | From the anchor's new position; entries sorted above it count as passed (✓) in this pass. |
+| `/queue-sort` | Stays where the sort puts it. | From the anchor's new position; entries sorted above it are treated as already played in this round. |
 | `/queue-shuffle` | Goes to **position 1**; every other entry is shuffled behind it. | Through the whole shuffled queue after the anchor. |
 
 Sort follows the classic playlist-player behaviour (Winamp, foobar2000, iTunes): the list is sorted and the current track keeps its place in the new order. Shuffle has no "right" place for the current track, so putting it first (as streaming players do) means a fresh random pass in which every other entry plays. The `QUEUE_REORDERED` message states the position playback continues from.
@@ -88,7 +88,7 @@ New `PlayerEventKind`s keep the player UI-agnostic: `QUEUE_REORDERED`, `QUEUE_RE
 - Existing databases gain `player_session.repeat_mode` and `consume_mode` (both off) through the usual idempotent migration.
 
 ### Known limitations
-- After a mid-pass sort, entries that land above the current track count as passed (✓) and are not played in this pass. They play in the next pass with repeat, or after `/stop`.
+- After a mid-pass sort, entries that land above the current track are treated as already played and are skipped in this round. They play in the next pass with repeat, or after `/stop`.
 - After a mid-pass shuffle, entries already played in this pass can play again in it: the shuffled queue is a fresh pass starting from the current track.
 - Shuffle is one-shot: with repeat on, each pass replays the same shuffled order (run `/queue-shuffle` again to reshuffle).
 - There is no disc number in the catalog, so the tracks of a multi-disc album stored in one folder interleave by track number in `album` order.
