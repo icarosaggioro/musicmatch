@@ -1,6 +1,6 @@
 """Guards that secret-named environment variables are never read with a fallback default.
 
-A default such as ``os.getenv("API_KEY", "...")`` invites a real value to be pasted into the
+A fallback default on a secret-named variable invites a real value to be pasted into the
 code one day, and content checks flag the pattern even when the default is empty. Secrets are
 read with ``os.getenv(name)`` (``None`` when unset) and checked where they are used.
 """
