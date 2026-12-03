@@ -1,7 +1,7 @@
 """Developer log (ADR 0019): unforeseen errors, with tracebacks, in a rotating text file.
 
 This is the channel for failures our design did not foresee (bugs, broken invariants). It is
-for whoever maintains MusicMatch, not for the listener: the screen only gets a one-line notice
+for the developers of MusicMatch, not for the listener: the screen only gets a one-line notice
 with a short reference that finds the entry in the file.
 
 - One rotating UTF-8 file (data/logs/musicmatch.log, 1 MB x 5); never the console, which

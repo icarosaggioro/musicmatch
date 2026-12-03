@@ -46,7 +46,7 @@ class IssueReporter:
         self._thread.start()
 
     def report(self, report: IssueReport) -> None:
-        """Queues a report; returns immediately. Safe from any thread."""
+        """Queues a report and returns immediately; it can be called from any thread."""
         if self._closed:
             logger.warning("Issue reported after shutdown, not persisted: %s %s", report.kind, report.subject_key)
             return

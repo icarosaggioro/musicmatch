@@ -9,7 +9,7 @@ from musicmatch.config import settings
 from musicmatch.harness import first_run
 from musicmatch.services import audio_decoder
 
-FAKE_KEY = "AIzaFAKE-test_key_0123456789abcdef"
+FAKE_KEY = "fake-test-key-0123456789abcdef"
 
 
 @pytest.fixture(autouse=True)
