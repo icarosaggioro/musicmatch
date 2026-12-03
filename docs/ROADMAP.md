@@ -3,7 +3,7 @@
 > **Project**: MusicMatch
 > **Formalized**: September 2026 (status last updated December 2026)
 > **Status**: Approved for planning
-> **Architectural reference**: Builds on ADRs 0001 to 0022 and the engineering studies in `docs/`
+> **Architectural reference**: Builds on ADRs 0001 to 0023 and the engineering studies in `docs/`
 
 ---
 
@@ -14,7 +14,7 @@
 - **Idempotent Scanning & Stat-Cache ([ADR 0009](adr/0009-library-idempotency-stat-cache-and-lifecycle-policy.md))**: Canonical SHA-256 key (`trk_<hash>`), instant $O(1)$ validation by `mtime` and byte size, and a non-destructive lifecycle policy (`AVAILABLE` vs `MISSING`).
 - **Automated Test Suite**: Unit and integration tests covering happy and failure paths, run by `scripts/check.py` locally and in CI.
 
-With the data, persistence and harness foundations validated, this document defines the **6 feature fronts** that turn MusicMatch into a state-of-the-art, AI-native music manager and player.
+With the data, persistence and harness foundations validated, this document defines the **7 feature fronts** that turn MusicMatch into an offline music manager, curator and player. Since [ADR 0023](adr/0023-offline-rules-based-mood-curator-instead-of-llm-curation.md), curation is rules-based and needs no AI model or internet; the Gemini agent and the web downloader remain as legacy, optional features.
 
 ---
 
@@ -22,12 +22,13 @@ With the data, persistence and harness foundations validated, this document defi
 
 | Front | Status | Tracking |
 | :--- | :--- | :--- |
-| **Front 1: Web Ingestion & Safe Download (`yt-dlp`)** | ✅ Delivered in 0.2.0 (`/download`, `/staging`, `/promote`) | PRs #1, #2 · leftovers (`/inspect-url`, `download_track` agent tool): issue #13 |
+| **Front 1: Web Ingestion & Safe Download (`yt-dlp`)** | ✅ Delivered in 0.2.0 (`/download`, `/staging`, `/promote`); legacy since ADR 0023 (needs internet) | PRs #1, #2 · leftovers (`/inspect-url`, `download_track` agent tool): issue #13 |
 | **Front 2: Acoustic DSP Engine & Real Fingerprinting** | ✅ Delivered in 0.3.0 (`/analyze`, `/audit duplicates` by audio, LUFS/BPM/key) | [ADR 0014](adr/0014-acoustic-analysis-pipeline-and-fingerprint-deduplication.md) · issues #28, #29, #30 (epic #11) |
 | **Front 3: Terminal Audio Playback (Player Engine)** | ✅ Delivered in 0.3.0 (`/play`, queue, playlists); seek: issue #39 | [ADR 0015](adr/0015-cross-platform-audio-playback-engine-and-play-queue.md) to [0018](adr/0018-saved-playlists-m3u-import-export-and-playlist-commands.md) · issue #9 |
-| **Front 4: Vibe Curation & Semantic Search (Gemini)** | ⏳ Planned | Issue #10 |
+| **Front 4: Mood Curator (offline, rules-based)** | ⏳ Next | [ADR 0023](adr/0023-offline-rules-based-mood-curator-instead-of-llm-curation.md) · issue #10 |
 | **Front 5: Library Auditor, Consolidation & Safe Deletion** | ✅ Delivered in 0.2.0 (`/audit`, `/delete`, `/prune`, `/retag`, `/unindex`, `/library import \| reorganize`) | ADR 0013 |
-| **Front 6: Multi-Turn Conversational Session & Subagents** | ⏳ Planned | Issue #12 |
+| **Front 6: Multi-Turn Conversational Session & Subagents (Gemini)** | ⏸ Deferred (ADR 0023) | Issue #12 |
+| **Front 7: Mixer (beat-matched transitions)** | ⏳ After Front 4 | Issue #45 |
 
 Issue and PR numbers refer to `icarosaggioro/musicmatch` on GitHub.
 
@@ -44,29 +45,30 @@ flowchart TD
 
     subgraph Fase2 ["Phase II: Musical & Acoustic Intelligence"]
         F2["Front 2: Acoustic DSP Engine & Real Fingerprinting"]
-        F4["Front 4: Vibe Curation & Semantic Search (Gemini)"]
+        F4["Front 4: Mood Curator (offline, rules-based)"]
+        F7["Front 7: Mixer (beat-matched transitions)"]
     end
 
     subgraph Fase3 ["Phase III: Resilience & Advanced Agents"]
         F5["Front 5: Library Auditor & Safe Purge (ADR 0009)"]
-        F6["Front 6: Multi-Turn Conversational Session & Subagents"]
+        F6["Front 6: Multi-Turn Session & Subagents (deferred)"]
     end
 
     F1 --> F2
     F3 --> F4
     F2 --> F5
-    F4 --> F6
+    F4 --> F7
 ```
 
 ---
 
-## 4. Technical Detail of the 6 Fronts
+## 4. Technical Detail of the 7 Fronts
 
 ---
 
 ### Front 1: Web Ingestion and Safe Download with `yt-dlp`
 
-**Status:** ✅ Delivered in 0.2.0. Not yet delivered: `/inspect-url` and the `download_track` agent tool (issue #13).
+**Status:** ✅ Delivered in 0.2.0. Not yet delivered: `/inspect-url` and the `download_track` agent tool (issue #13). Legacy since ADR 0023: it needs internet, stays optional, and no planned work builds on it.
 
 #### Goal
 Let the user and the AI agent bring new music directly from web platforms (YouTube, SoundCloud, Bandcamp) into the local library, with instant cataloging in the database.
@@ -159,31 +161,38 @@ The application manages local audio libraries but still depends on external play
 
 ---
 
-### Front 4: "Vibe" Curation & Semantic Search with Google Gemini
+### Front 4: Mood Curator (Offline, Rules-Based)
 
-**Status:** ⏳ Planned (issue #10).
+**Status:** ⏳ Next (issue #10). Replaces the earlier plan of Gemini "vibe" curation: [ADR 0023](adr/0023-offline-rules-based-mood-curator-instead-of-llm-curation.md) explains why curation is built without an AI model.
 
 #### Goal
-Turn MusicMatch into an intelligent music curator that understands acoustic nuance, times of day, feelings and listening contexts.
+Let the user describe a mood and its shape in a few words, for example `calm, 90-110 bpm, build to energetic over 40 min`, and get back a set from their own library that follows that shape. Everything runs on the user's machine, without internet.
 
 #### Technical Rationale
-Use the multimodal Gemini model family (`gemini-3.6-flash` / `gemini-3.1-pro`) and its deep reasoning capabilities:
-1. **Batch Semantic Classification and Enrichment**:
-   - A background routine analyzes existing metadata and fills the `mood` field of tracks where it is empty (e.g. *"energetic, steady running rhythm, retro synthesizers"*).
-2. **Natural-Language Vibe Search**:
-   - The user asks: *"Upbeat 80s songs over 120 BPM for coding"* or *"Melancholic acoustic guitar tracks similar to Radiohead"*.
-   - The agent analyzes the request, translates it into relational parameters plus FTS5 index terms, and selects the ideal sequence.
-3. **Smart Playlist Generation with Harmonic Criteria**:
-   - Combines DSP variables (close BPM and *Camelot Wheel* key compatibility) with mood compatibility, producing smooth playlist transitions.
+Since 0.3.0 the acoustic analysis (Front 2) stores tempo, key (Camelot), loudness, loudness range, peak level, duration and a loudness curve for every track. The curator builds on that data:
+1. **Request language:** a small language with a hand-written grammar. A parser turns a request into constraints (tempo range, energy arc, duration, key rules) and reports errors with their position.
+2. **Energy score:** how energetic a track feels, from MusicMatch's own measurements: tempo, loudness, dynamics and the loudness curve, plus two cheap measurements taken in the same decode pass (rhythmic density and spectral brightness). Each measurement is ranked against the user's library on a 0 to 1 scale and combined with documented weights. The loudness curve also gives each track's start and end energy, which helps chain tracks into a rising or falling arc.
+3. **Curator:** picks tracks and orders them to follow the requested arc and duration, keeps adjacent keys compatible and avoids repeats. It is a constrained search solved with deterministic heuristics, checked by an independent checker.
+4. **Memory from listening history:** every play is logged as finished, skipped or stopped (today only counted plays are logged). Each track gets a time-decayed score with smoothing, so one skip does not bury it. Words the user defines are saved, and every pick can be explained.
+
+#### Success bar
+For `calm, 90-110 bpm, build to energetic over 40 min` on a 10,000-track library (synthetic feature data in tests, not audio files), the curator returns a playlist within 5 seconds. It runs 40 ± 2 minutes, every track is in the tempo range, the energy follows the requested arc within a stated tolerance, at least 90% of adjacent pairs are Camelot-compatible, and nothing repeats. An unsatisfiable request names the constraint to loosen. Tempo half/double errors are handled: half and double tempo count as compatible when the tempo confidence is low.
+
+#### Suggested order of work
+1. Log play outcomes (finished, skipped, stopped) in `play_history`.
+2. Energy score: the two new measurements (a new analysis version, re-analysed incrementally) and the combined score, calibrated against a few dozen tracks rated by hand.
+3. Request language and parser.
+4. Curator and the independent checker, with the 10,000-track performance test.
+5. Memory rules, saved definitions and explanations.
 
 #### Components to Create / Modify
-* **`musicmatch.services.curator` (`CuratorService`)**:
-  - Playlist synthesis, harmonic ordering, and batch enrichment with Gemini.
-* **Agent tools**:
-  - `create_smart_playlist(theme_or_vibe: str, target_duration_minutes: int) -> dict`.
+* **`musicmatch.curator`**: the request language (parser and constraints), the curator search and the checker.
+* **`musicmatch.dsp`**: rhythmic density and spectral brightness, in the existing single decode pass.
+* **Storage**: an outcome column on `play_history`; the energy inputs on `track_analysis`; saved definitions.
 * **CLI commands**:
-  - `/vibe <vibe description>`: Shortcut for quick natural-language curation.
-  - `/enrich-mood [limit]`: Starts mood enrichment for tracks not yet categorized.
+  - `/curate <request>`: builds the set and fills the play queue.
+  - `/define <word> = <constraints>`: saves a word of the user's own vocabulary.
+  - `/why <id>`: explains why a track was picked.
 
 ---
 
@@ -232,7 +241,7 @@ As specified in [ADR 0009](adr/0009-library-idempotency-stat-cache-and-lifecycle
 
 ### Front 6: Multi-Turn Conversational Session in the REPL
 
-**Status:** ⏳ Planned (issue #12).
+**Status:** ⏸ Deferred (issue #12). It builds on Gemini, which ADR 0023 takes off the main path; the rest of this section is kept as the original plan.
 
 #### Goal
 Evolve the single-turn agent ([ADR 0003](adr/0003-didactic-incremental-evolution.md)) into a continuous conversational assistant with context history and support for orchestrating subagents.
@@ -258,6 +267,21 @@ Evolve the single-turn agent ([ADR 0003](adr/0003-didactic-incremental-evolution
 
 ---
 
+### Front 7: Mixer (Beat-Matched Transitions)
+
+**Status:** ⏳ After Front 4 (issue #45).
+
+#### Goal
+Play the curator's set like a DJ: no silence between songs, beats aligned through each transition and keys kept compatible.
+
+#### Technical Rationale
+1. **Beat grid:** beat positions and phase for every track (Front 2 measures only the global tempo).
+2. **Tempo matching:** time-stretching during the transition, with an optional small pitch shift for key matching.
+3. **Transition point:** where to leave one song and enter the next, and how long to crossfade, using each track's loudness curve.
+4. **Real time:** the mix runs inside the existing player ([ADR 0015](adr/0015-cross-platform-audio-playback-engine-and-play-queue.md)) without underruns; this is the natural place for the Rust (PyO3) engine.
+
+---
+
 ## 5. Prioritization Matrix and Recommended Schedule
 
 | Order | Feature Front | User Impact | Complexity | Main Dependencies | Status |
@@ -265,9 +289,10 @@ Evolve the single-turn agent ([ADR 0003](adr/0003-didactic-incremental-evolution
 | **1** | **Front 1: Web Ingestion (`yt-dlp`)** | 🟢 High | 🟡 Medium | `yt-dlp`, `ffmpeg` | ✅ Delivered |
 | **2** | **Front 3: Audio Playback (Player)** | 🟢 High | 🟡 Medium | `miniaudio` / sound backend | ✅ Delivered in 0.3.0 |
 | **3** | **Front 5: Auditor & Purge (ADR 0009)** | 🟡 Medium | 🟢 Low | SQLite / existing schema | ✅ Delivered |
-| **4** | **Front 4: Vibe Curation & AI** | 🟢 High | 🟡 Medium | `google-genai` / Gemini API | ⏳ Planned |
+| **4** | **Front 4: Mood Curator** | 🟢 High | 🔴 High | Front 2 analysis, play history (no network) | ⏳ Next |
 | **5** | **Front 2: DSP Engine & Fingerprint** | 🟢 High | 🔴 High | `pyacoustid`, audio libraries | ✅ Delivered in 0.3.0 |
-| **6** | **Front 6: Multi-Turn Session & Subagents** | 🟡 Medium | 🟡 Medium | `google-genai` chats / SDK | ⏳ Planned |
+| **6** | **Front 6: Multi-Turn Session & Subagents** | 🟡 Medium | 🟡 Medium | `google-genai` chats / SDK | ⏸ Deferred |
+| **7** | **Front 7: Mixer** | 🟢 High | 🔴 High | Beat grid, time-stretching, Front 4 | ⏳ After Front 4 |
 
 ---
 

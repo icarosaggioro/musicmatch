@@ -1,7 +1,7 @@
 # 🎵 MusicMatch
 
-> **AI-Native Local Music Management, Curation & DSP Playback System**  
-> A hands-on, educational engineering laboratory exploring AI Agents, Digital Signal Processing (DSP), and Modern Systems Architecture.
+> **Offline Local Music Management, Curation & DSP Playback System**  
+> A hands-on, educational engineering laboratory exploring Digital Signal Processing (DSP), music curation and Modern Systems Architecture.
 
 [![Python 3.14+](https://img.shields.io/badge/python-3.14%2B-blue.svg)](https://www.python.org/downloads/)
 [![CI](https://github.com/icarosaggioro/musicmatch/actions/workflows/ci.yml/badge.svg)](https://github.com/icarosaggioro/musicmatch/actions/workflows/ci.yml)
@@ -13,10 +13,15 @@
 ## 🎯 Project Purpose
 
 **MusicMatch** is conceived under the unified lens of two specialized engineering disciplines:
-1. **Modern Software Engineering**: Battle-tested design patterns (*Command Pattern*, *Event Loop Boundaries*, *Clean Architecture*, *Single Responsibility Principle*), autonomous AI agent orchestration, strict runtime data validation via **Pydantic V2**, and high-performance native interoperability with **Rust (PyO3/Maturin)**.
-2. **Sound Engineering & DSP / Music AI**: Audio signal processing, psychoacoustics, MPEG audio standards (CBR/VBR bitrates, MDCT filterbanks, bit reservoir, ID3 tags), integrated perceptual loudness measurement (**LUFS / EBU R128**), BPM/harmony detection, and multimodal direct audio listening via **Gemini** models.
+1. **Modern Software Engineering**: Battle-tested design patterns (*Command Pattern*, *Event Loop Boundaries*, *Clean Architecture*, *Single Responsibility Principle*), strict runtime data validation via **Pydantic V2**, and high-performance native interoperability with **Rust (PyO3/Maturin)**.
+2. **Sound Engineering & DSP / Music AI**: Audio signal processing, psychoacoustics, MPEG audio standards (CBR/VBR bitrates, MDCT filterbanks, bit reservoir, ID3 tags), integrated perceptual loudness measurement (**LUFS / EBU R128**), BPM/harmony detection, acoustic fingerprinting, and rules-based curation built on those measurements.
 
-The overarching goal is to deliver an application running **100% locally on Windows**, engineered to index, audit, curate, and search massive audio collections (10,000 to 100,000+ tracks) with instant natural-language retrieval and complete user privacy.
+The overarching goal is to deliver an application running **100% locally on Windows**, engineered to index, audit, curate, and search massive audio collections (10,000 to 100,000+ tracks) with instant search and complete user privacy, without needing internet.
+
+### Direction
+The next feature is the **Mood Curator** ([ROADMAP Front 4](docs/ROADMAP.md), [ADR 0023](docs/adr/0023-offline-rules-based-mood-curator-instead-of-llm-curation.md)): you describe a mood and its shape in a small request language, for example `calm, 90-110 bpm, build to energetic over 40 min`, and MusicMatch builds the set from your library using its own acoustic analysis and your listening history. It runs offline and uses no AI model. A **Mixer** with beat-matched transitions comes after it.
+
+Two older features are **legacy and optional**: the Gemini natural-language agent (needs an API key and internet) and the web downloader (`/download`, needs internet). They still work when those are available, but no planned work builds on them.
 
 ---
 
@@ -35,7 +40,7 @@ The project follows a didactic, incremental **Walking Skeleton** strategy: estab
 │                             │ (Direct In-Process or WebSockets / REST IPC)   │
 │                             ▼                                                │
 │  [ Orchestration & AI Layer - Python 3.14.6 ]                                │
-│    ├── Google Antigravity SDK & Google GenAI SDK (Gemini 3.6 Flash)          │
+│    ├── Google GenAI SDK: Gemini agent (legacy, optional, ADR 0023)           │
 │    ├── Pydantic V2 (Domain Models, Runtime Validation & JSON Schemas)        │
 │    ├── SingleTurnAgent (ReAct reasoning loop with live observability)        │
 │    │                                                                         │
@@ -59,7 +64,7 @@ The project follows a didactic, incremental **Walking Skeleton** strategy: estab
 - **Audio Playback (ADR 0015)**: `miniaudio` output (WASAPI/DirectSound on Windows, Core Audio on macOS, PulseAudio/ALSA/JACK on Linux) fed by the FFmpeg decoding pipeline, with an in-memory play queue
 - **Acoustic Analysis (ADR 0014)**: `numpy` + `scipy` DSP engine (EBU R128 loudness, tempo, musical key, acoustic fingerprint) fed by a single streaming FFmpeg decode per file
 - **Audio Metadata & Ingestion**: `mediafile` (unified tag parsing across MP3, FLAC, M4A, OGG, WAV) and `pyacoustid` (Chromaprint acoustic fingerprinting)
-- **AI SDK**: `google-genai` (Gemini 3.6 Flash with Function Calling and Structured Outputs)
+- **AI SDK (legacy, optional)**: `google-genai` (Gemini 3.6 Flash with Function Calling) for the natural-language agent; not used by the curator (ADR 0023)
 - **Domain Modeling & Contracts**: `pydantic` V2 (strict runtime data integrity and automatic JSON Schema generation)
 - **Persistence & Search Engine**: Embedded SQLite with **FTS5** (*Full-Text Search*) inverted index, external content synchronization triggers, and BM25 relevance scoring
 - **Business Service Layer**: `LibraryService` & `AudioScanner` encapsulating idempotent scanning, stat-cache, and hybrid search
@@ -82,7 +87,7 @@ The installer ([`scripts/install.ps1`](scripts/install.ps1)) takes a few minutes
 3. downloads FFmpeg (needed for M4A/AAC, Opus, WMA and AIFF files) unless you already have it;
 4. adds a **MusicMatch** shortcut to the Start menu and the `musicmatch` command to new terminal windows.
 
-**First start.** MusicMatch asks for a **Gemini API key** for its AI agent. Create one for free at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and paste it; it is not shown on screen. You can press Enter to skip: every slash command (`/scan`, `/play`, `/help`, …) works without a key, and `musicmatch --setup` asks again later.
+**First start.** MusicMatch asks for a **Gemini API key** for its optional (legacy) AI agent. Create one for free at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and paste it; it is not shown on screen. You can press Enter to skip: every slash command (`/scan`, `/play`, `/help`, …) works without a key, and `musicmatch --setup` asks again later.
 
 **Upgrade.** Run the same command again. Your catalog, playlists and settings are kept.
 
@@ -175,7 +180,9 @@ MusicMatch features fast administrative commands prefixed with `/` that execute 
 | `/clear` | Clears the terminal screen. |
 | `/exit` | Exits the application (*ergonomic aliases*: `sair`, `exit`, `quit`, `q`). |
 
-### B. Interacting with the Intelligent ReAct Agent
+### B. Interacting with the Intelligent ReAct Agent (legacy, optional)
+Needs a Gemini API key and internet; see [Direction](#direction).
+
 Any user input that does not start with `/` is automatically routed to the AI Agent, which executes a transparent ReAct cycle with real-time observability logs:
 
 - **Tool Execution (Function Calling)**:
@@ -254,6 +261,7 @@ All architectural decisions and research references are persisted and versioned 
   - [ADR 0020](docs/adr/0020-issue-auto-resolution-and-remedies.md): Issue Auto-Resolution and Remedies (proposed).
   - [ADR 0021](docs/adr/0021-test-isolation-session-sandbox-and-filesystem-guard.md): Test Isolation: Session Sandbox, Side-Effect-Free Imports, and a Filesystem Guard.
   - [ADR 0022](docs/adr/0022-per-user-data-folder-and-interim-windows-install-script.md): Per-User Data Folder and an Interim Windows Install Script (proposed, interim).
+  - [ADR 0023](docs/adr/0023-offline-rules-based-mood-curator-instead-of-llm-curation.md): An Offline, Rules-Based Mood Curator Instead of LLM Curation (proposed).
 
 ---
 
