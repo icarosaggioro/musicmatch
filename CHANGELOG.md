@@ -8,8 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [Unreleased]
+
+## [0.3.1] - 2026-12-03
 ### Changed
 - Direction (ADR 0023, #44): the next feature is an offline, rules-based Mood Curator (ROADMAP Front 4, #10) instead of Gemini "vibe" curation, followed by a Mixer with beat-matched transitions (#45). The Gemini agent and the web downloader are now legacy, optional features; the multi-turn Gemini session (Front 6) is deferred.
+- The Gemini API key is read without a fallback default (unset means no key, as before), and a test keeps every secret-named setting that way (#42).
 
 ## [0.3.0] - 2026-12-01
 ### Added
@@ -120,7 +123,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Architecture Documentation**:
   - ADRs 0001 to 0009 recording every foundational decision of the system.
 
-[Unreleased]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/icarosaggioro/musicmatch/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/icarosaggioro/musicmatch/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/icarosaggioro/musicmatch/releases/tag/v0.1.0
