@@ -51,7 +51,10 @@ class LibraryLocationManager:
         3. Cross-platform OS fallback (~/Music/MusicMatch)
         """
         # 1. Environment variable override
-        env_override = os.getenv("MUSICMATCH_LIBRARY_DIR", settings.MANAGED_LIBRARY_DIR).strip()
+        env_override = os.environ.get("MUSICMATCH_LIBRARY_DIR")
+        if env_override is None:
+            env_override = settings.MANAGED_LIBRARY_DIR
+        env_override = env_override.strip()
         if env_override:
             return Path(env_override).resolve()
 
