@@ -46,8 +46,8 @@ def test_requires_python_matches_project_rules() -> None:
 
 
 def test_ci_runs_the_supported_minor_version() -> None:
-    # CI pins the minor series (e.g. "3.14"), which resolves to the latest patch
-    # release, so it always satisfies a patch-level minimum such as 3.14.6.
+    # CI pins a minor series (e.g. "3.12") and gets its latest patch release, so only
+    # the minor version has to match the minimum in requires-python.
     assert _minor(_ci_python_version()) == _minor(_requires_python_minimum())
 
 

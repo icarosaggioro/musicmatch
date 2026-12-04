@@ -5,7 +5,7 @@
 .DESCRIPTION
     Interim installer (ADR 0022; a full setup.exe is tracked in issue #33). It:
       1. installs uv (the Python package manager) if it is missing;
-      2. installs MusicMatch as a uv tool, on a uv-managed Python 3.14, with the dependency
+      2. installs MusicMatch as a uv tool, on a uv-managed Python (3.12 or newer), with the dependency
          versions locked in scripts/install-constraints.txt (generated from uv.lock);
       3. puts the "musicmatch" command on the user PATH;
       4. downloads FFmpeg (gyan.dev release essentials build, SHA-256 verified) into the
@@ -49,7 +49,7 @@ $ProgressPreference = "SilentlyContinue"  # Invoke-WebRequest is many times slow
 
 $Repo = "icarosaggioro/musicmatch"
 $UvVersion = "0.12.24"
-$PythonRequest = ">=3.14.6,<3.15"
+$PythonRequest = ">=3.12,<3.15"
 $FFmpegUrl = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
 
 function Write-Step([string]$Message) { Write-Host "`n==> $Message" -ForegroundColor Cyan }
@@ -133,7 +133,7 @@ function Resolve-Source {
 function Install-App {
     $src = Resolve-Source
     Write-Step "Installing MusicMatch from $($src.Label)"
-    Write-Note "uv downloads Python 3.14 and the dependencies the first time; this can take a few minutes."
+    Write-Note "uv downloads Python and the dependencies the first time; this can take a few minutes."
     # --reinstall re-reads the source (an upgrade); --force replaces a "musicmatch" command left by
     # an earlier install from a git clone (uv tool install --editable).
     uv tool install --managed-python --python $PythonRequest --constraints $src.Constraints --reinstall --force $src.Requirement

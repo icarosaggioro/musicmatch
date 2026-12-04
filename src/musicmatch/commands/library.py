@@ -9,6 +9,7 @@ Follows ADR 0012 and ADR 0013:
 - Supports catalog reset (/library clear / reset).
 """
 
+import platform
 import sqlite3
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -57,7 +58,7 @@ class LibraryCommand(Command):
         # 1. First, render the system/database status information (what was in /status)
         db_type = type(ctx.db).__name__
         status_info = {
-            "Ambiente": "Python 3.14 (Clean Architecture + DDD)",
+            "Ambiente": f"Python {platform.python_version()} (Clean Architecture + DDD)",
             "Camada de Armazenamento": f"{db_type} ({'FTS5 Ativo' if 'SQLite' in db_type else 'Memória'})",
             "Arquivo de Banco de Dados": getattr(ctx.db, "db_path", "Em Memória"),
             "Nível de Log": settings.LOG_LEVEL,

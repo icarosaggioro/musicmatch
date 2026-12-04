@@ -75,8 +75,8 @@ This document is a quick-reference map of every concept, pattern, technology and
 
 ---
 
-## 6. Confirmed Stack and Languages (Python 3.14.6 + Rust)
-* **Python 3.14.6**:
+## 6. Confirmed Stack and Languages (Python 3.12+ and Rust)
+* **Python 3.12+**:
   * Agent orchestrator (Google Antigravity SDK).
   * Integration with the Gemini APIs and on-device models (LiteRT).
   * API and WebSocket server (FastAPI).
