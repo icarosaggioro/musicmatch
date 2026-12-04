@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [Unreleased]
+
+## [0.3.2] - 2026-12-04
 ### Changed
 - Minimum supported Python is now 3.12 (was 3.14.6); CI runs on Python 3.12, the installer accepts any Python from 3.12 to 3.14, and `/library` shows the running Python version (#50).
 
@@ -128,7 +130,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Architecture Documentation**:
   - ADRs 0001 to 0009 recording every foundational decision of the system.
 
-[Unreleased]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/icarosaggioro/musicmatch/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/icarosaggioro/musicmatch/compare/v0.1.0...v0.2.0

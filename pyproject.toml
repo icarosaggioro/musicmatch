@@ -13,7 +13,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "musicmatch"
-version = "0.3.1"
+version = "0.3.2"
 description = "AI-Native local music management, curation, and DSP playback system for large-scale audio libraries."
 readme = "README.md"
 license = "MIT"
