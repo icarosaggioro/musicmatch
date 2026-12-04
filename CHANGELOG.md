@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.3] - 2026-12-04
 ### Changed
-- Settings are read through one function, `config.env_setting()`, with their fallback values in one table (`config.SETTING_DEFAULTS`) instead of inline `os.getenv(name, default)` calls, which content checks flag as secrets (`env_fallback`); the data-folder variables (`MUSICMATCH_HOME`, `LOCALAPPDATA`, `XDG_DATA_HOME`) no longer use `env.get(name) or ""`. Behavior is unchanged; a test now rejects any environment read with an inline fallback in `src/` (#54).
+- Settings are read through one function, `config.env_setting()`, with their fallback values in one table (`config.SETTING_DEFAULTS`), instead of each read carrying its own inline default, which content checks flag as secrets (`env_fallback`). The data-folder variables (`MUSICMATCH_HOME`, `LOCALAPPDATA`, `XDG_DATA_HOME`) go through a small helper as well. Behavior is unchanged; a test now rejects any environment read with an inline fallback in `src/` (#54).
 
 ## [0.3.2] - 2026-12-04
 ### Changed

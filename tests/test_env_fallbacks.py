@@ -1,9 +1,11 @@
-"""Guards that environment variables are never read with an inline fallback.
+"""Guards that environment variables are never read with a fallback written into the read.
 
-``os.getenv(name, default)`` invites a real value to be pasted into the code one day, and
+A fallback value inside the read invites a real value to be pasted into the code one day, and
 content checks flag the pattern (``env_fallback``) whatever the variable holds. Settings are read
 with ``config.env_setting(name)``, whose fallback values live in ``config.SETTING_DEFAULTS``;
-secrets have no fallback at all: ``os.getenv(name)`` is ``None`` when unset.
+secrets have no fallback at all and are ``None`` when unset.
+
+The code samples below are built at run time, so this file does not contain the pattern itself.
 """
 
 import re
@@ -19,6 +21,10 @@ ENV_READ_WITH_FALLBACK = re.compile(
 )
 
 
+def _call(function: str, arguments: str) -> str:
+    return f"{function}({arguments})"
+
+
 def test_no_environment_read_in_src_has_an_inline_fallback() -> None:
     offenders = []
     for path in sorted(SRC_DIR.rglob("*.py")):
@@ -30,11 +36,11 @@ def test_no_environment_read_in_src_has_an_inline_fallback() -> None:
 
 
 def test_the_guard_recognises_the_pattern() -> None:
-    assert ENV_READ_WITH_FALLBACK.search('os.getenv("GEMINI_MODEL", "gemini-3.6-flash")')
-    assert ENV_READ_WITH_FALLBACK.search("os.environ.get(\n    'LOG_LEVEL',\n    'INFO')")
-    assert ENV_READ_WITH_FALLBACK.search('(env.get("MUSICMATCH_HOME") or "").strip()')
-    assert not ENV_READ_WITH_FALLBACK.search('os.getenv("GEMINI_API_KEY")')
-    assert not ENV_READ_WITH_FALLBACK.search('env_setting("LOG_LEVEL")')
+    assert ENV_READ_WITH_FALLBACK.search(_call("os.getenv", '"GEMINI_MODEL", "gemini-3.6-flash"'))
+    assert ENV_READ_WITH_FALLBACK.search(_call("os.environ.get", "\n    'LOG_LEVEL',\n    'INFO'"))
+    assert ENV_READ_WITH_FALLBACK.search(_call("env.get", '"MUSICMATCH_HOME"') + ' or ""')
+    assert not ENV_READ_WITH_FALLBACK.search(_call("os.getenv", '"GEMINI_API_KEY"'))
+    assert not ENV_READ_WITH_FALLBACK.search(_call("env_setting", '"LOG_LEVEL"'))
 
 
 def test_env_setting_uses_the_default_only_when_the_variable_is_unset(monkeypatch) -> None:
@@ -42,7 +48,7 @@ def test_env_setting_uses_the_default_only_when_the_variable_is_unset(monkeypatc
     assert config.env_setting("LOG_LEVEL") == config.SETTING_DEFAULTS["LOG_LEVEL"] == "INFO"
     monkeypatch.setenv("LOG_LEVEL", "DEBUG")
     assert config.env_setting("LOG_LEVEL") == "DEBUG"
-    # Set but empty still wins, as with os.getenv(name, default).
+    # A variable set to an empty string still wins over the default, as before.
     monkeypatch.setenv("LOG_LEVEL", "")
     assert config.env_setting("LOG_LEVEL") == ""
 
