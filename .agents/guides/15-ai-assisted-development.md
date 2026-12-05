@@ -30,13 +30,13 @@ It tells an agent how to work in this repo. Keep it to what the agent cannot inf
 6. Documentation map: where the PRD, glossary, SDLC doc, and ADRs are.
 7. Release rules: what the agent may prepare and what only a human triggers.
 
-**Good examples:** LivroJogo's `.agents/rules/instructions.md` (stack, language, topology, schema contract, git golden rule, release steps) and MusicMatch's short `AGENTS.md` (language rules only). A good file combines the first's coverage with the second's brevity.
+**Aim for coverage with brevity:** a long file that lists stack, language, topology, schema contract, git rules, and release steps covers everything but costs context in every session; a file with only language rules is cheap but leaves the agent guessing. Cover the list above in as few lines as possible.
 
 **Maintenance:** when an agent repeats a mistake, add a line to the rules file or a check to CI. Do not just correct the agent in chat; chat is forgotten.
 
 ## Skills and Playbooks
 
-Package repeatable procedures as reusable **skills** or playbooks that agents and humans follow the same way (for example "go-live", "start a task", "write an ADR"). Each skill is a short, ordered checklist with explicit stop points where a human must confirm. LivroJogo stores its release procedure as `.agents/skills/go-live/SKILL.md`. In this compendium they are the `sdlc-*` skills under `.agents/skills/`.
+Package repeatable procedures as reusable **skills** or playbooks that agents and humans follow the same way (for example "go-live", "start a task", "write an ADR"). Each skill is a short, ordered checklist with explicit stop points where a human must confirm. In this compendium they are the `sdlc-*` skills under `.agents/skills/`.
 
 ## Reviewing AI-Written Code
 
@@ -51,19 +51,19 @@ Read it with more suspicion on these points:
 
 ## Operating Automated AI Code Review
 
-LivroJogo's Open Code Review is the reference (CI setup is in guide 07). Operating it well:
+CI setup is in guide 07. Operating it well:
 
 1. **Pin** the action version and the model. Change them through a PR, like a dependency.
-2. **Triage at final review.** The review runs automatically when the PR is marked ready, and findings wait on the PR. The engineer assigned for the final review triages them (fix, or dismiss with a one-line reason) and then approves. There is no separate response-time target (decision D12). In a solo repo, that engineer is the sole developer.
+2. **Triage at final review.** The review runs automatically when the PR is marked ready, and findings wait on the PR. The engineer assigned for the final review triages them (fix, or dismiss with a one-line reason) and then approves. There is no separate response-time target. In a solo repo, that engineer is the sole developer.
 3. **Spot-check, do not measure formally.** Note findings dismissed as noise so the rules file can be tightened. "Good results" is still an impression; if it ever has to be defended, count accepted versus dismissed findings over a few weeks.
 4. **Tune** rules by path. If a rule is mostly noise, tighten or remove it.
-5. **Keep it advisory.** It never becomes a merge gate (decision D4), because the overhead on individuals outweighs the benefit.
+5. **Keep it advisory.** It never becomes a merge gate, because the overhead on individuals outweighs the benefit.
 6. **Keep humans in the loop.** AI review adds a pair of eyes; it does not replace the human reviewer on security, data, or release changes.
 7. **Control cost.** Exclude drafts, bots, lockfiles, binaries, and data files; review incrementally.
 
 ## Evidence Discipline for AI Work
 
-Borrowed from the Benchmarks project, and useful whenever you evaluate an AI tool or an agent:
+Borrowed from benchmark research practice, and useful whenever you evaluate an AI tool or an agent:
 
 - **State the question and the measure before you collect results.** Decide what "better" means first.
 - **Record the configuration.** Model name and version, settings, and tool versions go with every result.

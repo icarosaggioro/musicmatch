@@ -9,6 +9,7 @@ Project-owned. The SDLC package never overwrites this file.
 - Name: MusicMatch
 - team-profile: solo
 - ships-to-users: no
+- ai-review: on
 - Stack and forbidden choices: Python 3.12+ (Clean Architecture + DDD), Pydantic V2, SQLite FTS5, mediafile, pyacoustid, send2trash, yt-dlp, google-genai (Gemini 3.6 Flash); future: Rust (PyO3/Maturin). Forbidden: heavy ORMs (Django, SQLAlchemy); keep SQLite queries direct and explicit in storage/sqlite_repo.py. Never call os.remove directly on audio files; always use send2trash via LibraryMaintenanceService.
 - Commit scopes: core, scanner, commands, services, storage, harness, ui, ai, downloader, maintenance, ci, docs, sdlc
 - Release pattern: tag

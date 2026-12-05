@@ -23,7 +23,7 @@ Bot branches keep their tool's naming (for example `dependabot/pip/backend/idna-
 Production deploys come from an **immutable reference**, never from an arbitrary branch tip. Choose one of two patterns and write it in the repo:
 
 - **Tag-based (default):** a SemVer tag on `main` triggers or authorizes the deploy.
-- **Release-branch-based:** a remote-only release branch is fast-forwarded from `main`, as LivroJogo does with `git push origin main:release/<name>`. Nobody creates or checks out that branch locally.
+- **Release-branch-based:** a remote-only release branch is fast-forwarded from `main`, for example with `git push origin main:release/<name>`. Nobody creates or checks out that branch locally.
 
 In both cases the deploy pipeline **MUST** check the ref and refuse any other (see guide 12).
 
