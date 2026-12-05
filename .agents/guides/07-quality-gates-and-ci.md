@@ -26,13 +26,14 @@
 
 ## Automated AI Code Review
 
-Run an AI reviewer on pull requests as an extra, **advisory** layer. LivroJogo's setup is the reference.
+Run an AI reviewer on pull requests as an extra, **advisory** layer.
 
 **Must-have settings**
 - **Trigger:** `opened`, `synchronize`, `reopened`, `ready_for_review`.
 - **Skip:** draft PRs, bot-authored PRs (`dependabot[bot]` and any `[bot]` actor), to save budget and reduce noise.
-- **Pin the action** to an exact version.
-- **Pin the model** with a repository variable (for example `OCR_LLM_MODEL`), with an explicit fallback. A silent free-tier default makes review quality vary without notice.
+- **Pin the action** by commit SHA, with the version as a comment (`@<sha> # v1.14.9`). If the action installs a tool, pin that too (for example `ocr_version`); a pinned action that installs `latest` still floats.
+- **Pin the model** with a repository variable, with no fallback. A missing variable then fails visibly; a silent free-tier default makes review quality vary without notice.
+- **Choose the model** by cost first, then capability. Suggested as of 2026-12-05: `meta/muse-ember` through OpenRouter (listed at USD 0.10 input / 0.50 output per 1M tokens). It replaced `openai/gpt-oss-120b`, whose findings were often false positives. Models age fast: re-evaluate the choice every few months, or sooner when false positives pile up.
 - **Secrets** in the repository secret store; never in the workflow file or logs.
 - **Permissions:** `contents: read`, `pull-requests: write`, `issues: write`, nothing more.
 - **Concurrency:** one run per PR, cancel the older one.
@@ -49,7 +50,7 @@ Run an AI reviewer on pull requests as an extra, **advisory** layer. LivroJogo's
 - Record the decision in an ADR (cost model, model choice, advisory status).
 - Treat a model change as a behavior change: note it in the PR and in the changelog, like a dependency upgrade.
 - Spot-check it: when a finding is dismissed as noise, note it so the rules file can be tightened. Do not build a metrics program around it.
-- Keep it advisory permanently. It is never a merge gate (decision D4); the overhead on individuals outweighs the benefit.
+- Keep it advisory permanently. It is never a merge gate; the overhead on individuals outweighs the benefit.
 
 ## Minimum Form
 
@@ -65,9 +66,9 @@ Run an AI reviewer on pull requests as an extra, **advisory** layer. LivroJogo's
 
 ## Anti-Patterns
 
-- A security scan that prints "token not configured, skipping" and passes (seen in LivroJogo's backend CI).
-- CI on one runtime version, production on another (LivroJogo CI Python 3.13, production venv `python3.14`).
-- A coverage or "tests passing" badge with no CI behind it (MusicMatch).
+- A security scan that prints "token not configured, skipping" and passes.
+- CI on one runtime version, production on another.
+- A coverage or "tests passing" badge with no CI behind it.
 - `@latest` or branch references for actions.
 
 ## Checklist

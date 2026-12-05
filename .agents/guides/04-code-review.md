@@ -41,7 +41,7 @@ AI review is an **extra** reviewer. It does not replace the human reviewer (see 
 
 - The review runs automatically when the PR is marked ready. Findings stay on the PR until an engineer is assigned for the final review.
 - The **final reviewer** triages every AI finding (fix it, or dismiss it with a one-line reason in the thread) and then approves. The author may fix findings earlier. Silence is not allowed.
-- AI findings **never** block merge by themselves; the tool is permanently advisory (decision D4).
+- AI findings **never** block merge by themselves; the tool is permanently advisory.
 - A human reviewer **MUST NOT** rely on a clean AI review as a reason to skim. A clean pass means the tool found nothing, not that the code is right.
 
 ## Author Duties

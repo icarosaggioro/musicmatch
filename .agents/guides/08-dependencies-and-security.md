@@ -31,7 +31,7 @@
 
 - Validate every external input against a schema (for example Pydantic in Python, a JSON schema, or TypeScript with runtime validation).
 - Use framework protections for CSRF, CORS, and session handling. Do not roll your own cryptography.
-- Treat user-uploaded or downloaded files as untrusted: sanitize names and paths, and limit sizes and types. MusicMatch's `sanitizer` and staging design are a good example.
+- Treat user-uploaded or downloaded files as untrusted: sanitize names and paths, and limit sizes and types. Stage uploads in a separate area and run them through a single sanitizer before use.
 - Log security-relevant events (login failures, permission denials) without logging secrets or personal data.
 
 ## Minimum Form
