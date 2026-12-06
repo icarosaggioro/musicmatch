@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [Unreleased]
+### Added
+- Dependabot (`.github/dependabot.yml`, #58): weekly updates of the `uv` lock and GitHub Actions, minor and patch bumps grouped, a 7-day cooldown, at most 5 open PRs per ecosystem, and security updates grouped into one PR. `alibaba/open-code-review` stays hand-bumped. Commits use the new `deps` scope.
+- `scripts/export_constraints.py` regenerates `scripts/install-constraints.txt` from `uv.lock` and keeps its header, which `uv export -o` used to drop. Tests check the header and the stale-pin detection (#58).
+
 ### Changed
 - SDLC package updated from 1.2.0 to 1.5.0 (#56): new `sdlc-review-tour` skill, `sdlc-review-pr` reads non-trivial PRs from a local checkout with a tour, guide 07 pins AI review actions by commit SHA, and `.agents/SDLC_VERSION` now records the installed version so future installs update package-owned files in place. `project.md` declares `ai-review: on`.
 - AI review workflow: Open Code Review moves from v1.12.13 to v1.14.9, pinned by commit SHA, and `ocr_version: '1.14.9'` pins the CLI the action installs, which defaulted to `latest` (#56).
