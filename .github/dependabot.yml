@@ -1,0 +1,51 @@
+# Automated dependency updates (SDLC guide 08, issue #58).
+# Handle every Dependabot PR with the sdlc-update-dependencies skill; see README "Dependency updates".
+# Weekly version updates wait out a cooldown and are capped at 5 open PRs per ecosystem.
+# Security updates ignore both and arrive as soon as an alert opens.
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Sao_Paulo"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    # Dependabot owns uv.lock and pyproject.toml. The installer's constraints are derived
+    # from uv.lock by scripts/export_constraints.py; a test fails until they match.
+    exclude-paths:
+      - "scripts/install-constraints.txt"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      python-minor-and-patch:
+        applies-to: version-updates
+        update-types: ["minor", "patch"]
+      python-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Sao_Paulo"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    ignore:
+      # Bumped by hand: its commit SHA and `ocr_version` must change together.
+      - dependency-name: "alibaba/open-code-review"
+    commit-message:
+      prefix: "ci"
+      include: "scope"
+    groups:
+      actions-minor-and-patch:
+        applies-to: version-updates
+        update-types: ["minor", "patch"]

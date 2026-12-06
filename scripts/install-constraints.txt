@@ -1,6 +1,6 @@
 # Locked runtime dependency versions for scripts/install.ps1 (uv tool install --constraints).
-# Generated from uv.lock; regenerate after changing dependencies:
-#   uv export --no-dev --no-hashes --no-emit-project --no-header --no-annotate -o scripts/install-constraints.txt
+# Generated from uv.lock; regenerate after any uv.lock change (Dependabot PRs included):
+#   python scripts/export_constraints.py
 annotated-types==0.8.0
 anyio==4.15.1
 audioop-lts==0.2.2 ; python_full_version >= '3.13'
