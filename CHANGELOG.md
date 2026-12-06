@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - SDLC package updated from 1.2.0 to 1.5.0 (#56): new `sdlc-review-tour` skill, `sdlc-review-pr` reads non-trivial PRs from a local checkout with a tour, guide 07 pins AI review actions by commit SHA, and `.agents/SDLC_VERSION` now records the installed version so future installs update package-owned files in place. `project.md` declares `ai-review: on`.
 - AI review workflow: Open Code Review moves from v1.12.13 to v1.14.9, pinned by commit SHA, and `ocr_version: '1.14.9'` pins the CLI the action installs, which defaulted to `latest` (#56).
 
+### Security
+- Locked dependencies (`uv.lock` and `scripts/install-constraints.txt`) move `certifi` to 2026.11.20 (GHSA-6q48-6c7w-9gw2, critical: bundled emSign roots with compromised intermediate keys) and `pyasn1` to 0.6.5 (GHSA-2qm8-x737-gmw5, GHSA-mm57-4v3p-rchx, GHSA-9m75-vc3g-4x39, GHSA-fm9c-5rcf-2q5p, high: quadratic-time decoding). Run `scripts/install.ps1` again to upgrade an installed copy (#59).
+
 ## [0.3.3] - 2026-12-04
 ### Changed
 - Settings are read through one function, `config.env_setting()`, with their fallback values in one table (`config.SETTING_DEFAULTS`), instead of each read carrying its own inline default, which content checks flag as secrets (`env_fallback`). The data-folder variables (`MUSICMATCH_HOME`, `LOCALAPPDATA`, `XDG_DATA_HOME`) go through a small helper as well. Behavior is unchanged; a test now rejects any environment read with an inline fallback in `src/` (#54).
