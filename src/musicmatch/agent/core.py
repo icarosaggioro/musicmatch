@@ -59,7 +59,9 @@ class SingleTurnAgent:
             )
         
         self.model_name = model_name or settings.GEMINI_MODEL
-        self.client = genai.Client(api_key=self.api_key)
+        # google-genai 3 defaults to the v1 API, which lacks the '-preview' models and the
+        # '*-latest' aliases that /model can select: keep the v1beta API of the 2.x SDK.
+        self.client = genai.Client(api_key=self.api_key, http_options=types.HttpOptions(api_version="v1beta"))
         
         # Mapeamento de ferramentas disponíveis
         self.tools_list: List[Callable[..., Any]] = [as_agent_tool(f) for f in TOOLS]
