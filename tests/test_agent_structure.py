@@ -40,3 +40,10 @@ def test_agent_request_with_tools_can_be_built():
         assert declaration["description"]
         text = str(declaration)
         assert "'service'" not in text and "'player'" not in text and "LibraryService" not in declaration["description"], name
+
+
+def test_agent_client_keeps_the_v1beta_api():
+    """google-genai 3 defaults the Gemini Developer API to v1, where '-preview' models and the
+    '*-latest' aliases (selectable through /model) do not exist. The agent pins v1beta."""
+    agent = SingleTurnAgent(api_key="fake_test_key")
+    assert agent.client._api_client._http_options.api_version == "v1beta"
