@@ -7,6 +7,8 @@ Follows SDLC Guide 07:
 - Fails closed with non-zero exit code if any gate fails.
 """
 
+import importlib.util
+import shutil
 import subprocess
 import sys
 import time
@@ -37,6 +39,22 @@ def run_gate(name: str, command: list[str]) -> bool:
         return False
 
 
+def pip_available() -> bool:
+    """Whether the running interpreter can run `python -m pip` (uv environments have no pip)."""
+    return importlib.util.find_spec("pip") is not None
+
+
+def dependency_check_command(python_executable: str) -> list[str] | None:
+    """The command that checks this environment's installed packages: pip when the interpreter
+    has it (CI, pip-based setups), else uv pointed at the same interpreter, else None."""
+    if pip_available():
+        return [python_executable, "-m", "pip", "check"]
+    uv = shutil.which("uv")
+    if uv:
+        return [uv, "pip", "check", "--python", python_executable]
+    return None
+
+
 def main() -> int:
     print("=" * 72)
     print("MusicMatch Quality Gates (SDLC Check Pipeline)")
@@ -50,8 +68,8 @@ def main() -> int:
             [python_executable, "-m", "compileall", "-q", "src", "tests"],
         ),
         (
-            "2. Package Dependency Health (pip check)",
-            [python_executable, "-m", "pip", "check"],
+            "2. Package Dependency Health (pip check / uv pip check)",
+            dependency_check_command(python_executable),
         ),
         (
             "3. Automated Pytest Test Suite",
@@ -61,6 +79,11 @@ def main() -> int:
 
     failed_gates = []
     for name, cmd in gates:
+        if cmd is None:
+            print(f"\n[FAILED]  {name}: neither pip (in {python_executable}) nor uv (on PATH) is available.")
+            print("          Install pip in this environment, or install uv: https://docs.astral.sh/uv/")
+            failed_gates.append(name)
+            break
         success = run_gate(name, cmd)
         if not success:
             failed_gates.append(name)
