@@ -228,9 +228,14 @@ The automated test suite covers the agent ReAct loop with deterministic mocks (z
 # Run every quality gate (syntax, dependency health, test suite), exactly as CI does
 python scripts/check.py
 
+# Same, in an environment created by `uv sync --extra dev`
+uv run python scripts/check.py
+
 # Run only the tests
 pytest
 ```
+
+The dependency gate runs `pip check` when the environment has pip (CI does) and `uv pip check` on the same interpreter when it does not, as in a `uv sync` environment; with neither it fails and says what to install.
 
 For a line-by-line coverage report, install `pytest-cov` (not part of the `dev` extras) and run:
 
