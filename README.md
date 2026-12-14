@@ -132,6 +132,7 @@ LOG_LEVEL=INFO
 
 ### For developers (source checkout)
 Prerequisites: **Python 3.12 or higher**, git, and optionally FFmpeg on the `PATH`.
+The `dev` extras include `imageio-ffmpeg`, a bundled FFmpeg binary that the test suite puts on its own `PATH` when no system FFmpeg is found, so the FFmpeg tests also run without installing FFmpeg on the machine.
 ```powershell
 git clone https://github.com/icarosaggioro/musicmatch.git
 cd musicmatch

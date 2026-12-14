@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- `imageio-ffmpeg` in the `dev` extras: when FFmpeg is not on the `PATH`, `tests/conftest.py` exposes its bundled binary as `ffmpeg` for the test session, so the FFmpeg tests run without a system-wide install. Runtime dependencies and `scripts/install-constraints.txt` are unchanged.
 - Dependabot (`.github/dependabot.yml`, #58): weekly updates of the `uv` lock and GitHub Actions, minor and patch bumps grouped, a 7-day cooldown, at most 5 open PRs per ecosystem, and security updates grouped into one PR. `alibaba/open-code-review` stays hand-bumped. Commits use the new `deps` scope.
 - `scripts/export_constraints.py` regenerates `scripts/install-constraints.txt` from `uv.lock` and keeps its header, which `uv export -o` used to drop. Tests check the header and the stale-pin detection (#58).
 
