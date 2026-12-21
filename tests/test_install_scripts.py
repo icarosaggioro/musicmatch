@@ -1,5 +1,6 @@
 """Static checks of the Windows install scripts (issue #32, ADR 0022)."""
 
+import importlib.util
 import re
 import shutil
 import subprocess
@@ -32,11 +33,57 @@ def constraints() -> dict[str, str]:
     return pins
 
 
+def stale_pins(pinned: dict[str, str], locked: dict[str, str]) -> dict[str, tuple[str, str | None]]:
+    """Return the pins that differ from the lock, as name -> (pinned, locked)."""
+    return {name: (version, locked.get(name)) for name, version in pinned.items() if locked.get(name) != version}
+
+
+def load_export_script():
+    spec = importlib.util.spec_from_file_location("export_constraints", SCRIPTS / "export_constraints.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def test_installer_constraints_match_uv_lock():
-    """The installer must install the versions the tests ran with; regenerate with uv export."""
-    locked = locked_versions()
-    stale = {name: (version, locked.get(name)) for name, version in constraints().items() if locked.get(name) != version}
-    assert not stale, f"scripts/install-constraints.txt is out of date with uv.lock (pinned, locked): {stale}"
+    """The installer must install the versions the tests ran with (issue #58)."""
+    stale = stale_pins(constraints(), locked_versions())
+    assert not stale, (
+        f"scripts/install-constraints.txt is out of date with uv.lock (pinned, locked): {stale}. "
+        "Run: python scripts/export_constraints.py"
+    )
+
+
+def test_stale_pin_detection_flags_a_pin_that_left_the_lock_behind():
+    """A Dependabot PR that bumps only the constraints file must be caught (#59)."""
+    locked = {"certifi": "2026.7.22", "pyasn1": "0.6.4"}
+    assert stale_pins({"certifi": "2026.7.22", "pyasn1": "0.6.4"}, locked) == {}
+    assert stale_pins({"certifi": "2026.10.18", "pyasn1": "0.6.4"}, locked) == {"certifi": ("2026.10.18", "2026.7.22")}
+    assert stale_pins({"gone": "1.0"}, locked) == {"gone": ("1.0", None)}
+
+
+def test_constraints_file_keeps_the_header_that_names_its_generator():
+    """Regenerating must not drop the header (#58); it points at the export script."""
+    text = (SCRIPTS / "install-constraints.txt").read_text(encoding="utf-8")
+    assert text.startswith(load_export_script().HEADER), "header missing; run: python scripts/export_constraints.py"
+
+
+def test_export_script_prepends_the_header_to_uv_output():
+    export = load_export_script()
+    assert export.render("anyio==4.15.1\r\ncertifi==2026.11.20\r\n") == export.HEADER + "anyio==4.15.1\ncertifi==2026.11.20\n"
+    assert export.render("anyio==4.15.1") == export.HEADER + "anyio==4.15.1\n"
+    assert "--frozen" in export.EXPORT_COMMAND and "--no-dev" in export.EXPORT_COMMAND
+
+
+def test_dependabot_watches_the_lock_and_actions_but_not_the_review_action():
+    """Dependency updates are automated (guide 08, #58); the review action is bumped by hand."""
+    config = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    assert re.search(r'package-ecosystem:\s*"uv"', config)
+    assert re.search(r'package-ecosystem:\s*"github-actions"', config)
+    assert config.count('interval: "weekly"') == 2
+    assert config.count("open-pull-requests-limit: 5") == 2
+    assert re.search(r'dependency-name:\s*"alibaba/open-code-review"', config)
+    assert '"scripts/install-constraints.txt"' in config
 
 
 def test_every_runtime_dependency_is_pinned_for_the_installer():

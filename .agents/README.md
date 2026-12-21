@@ -23,7 +23,7 @@ If the repo was installed with `--harness claude`, it also has a `CLAUDE.md` (im
 ## Settings the review workflow needs
 
 - Secret `CI_OPENROUTER_API_KEY`.
-- Variable `OCR_LLM_MODEL` (pin a model; there is deliberately no fallback).
+- Variable `CI_OCR_LLM_MODEL` (pin a model; there is deliberately no fallback).
 - Set a spend limit on the API key.
 
 ## Updating

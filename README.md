@@ -132,6 +132,7 @@ LOG_LEVEL=INFO
 
 ### For developers (source checkout)
 Prerequisites: **Python 3.12 or higher**, git, and optionally FFmpeg on the `PATH`.
+The `dev` extras include `imageio-ffmpeg`, a bundled FFmpeg binary that the test suite puts on its own `PATH` when no system FFmpeg is found, so the FFmpeg tests also run without installing FFmpeg on the machine.
 ```powershell
 git clone https://github.com/icarosaggioro/musicmatch.git
 cd musicmatch
@@ -140,10 +141,23 @@ python -m venv .ve
 pip install -e ".[dev]"
 cp .env.example .env   # then add GEMINI_API_KEY, or let the first run ask for it
 ```
-A checkout keeps its `.env` and `data/` inside the repository, so development data never mixes with an installed copy. To try the installer from a checkout, run `powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -Source .`. After changing dependencies, regenerate the installer's locked versions (a test fails until you do):
+A checkout keeps its `.env` and `data/` inside the repository, so development data never mixes with an installed copy. To try the installer from a checkout, run `powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -Source .`. After any change to `uv.lock`, regenerate the installer's locked versions (a test fails until you do):
 ```powershell
-uv export --no-dev --no-hashes --no-emit-project --no-header --no-annotate -o scripts/install-constraints.txt
+python scripts/export_constraints.py
 ```
+
+#### Dependency updates
+Dependabot (`.github/dependabot.yml`) keeps dependencies current:
+- **Weekly version updates**, Monday mornings: one PR per ecosystem for minor and patch bumps of the `uv` lock and of GitHub Actions, and a separate PR for each major bump. A release must be 7 days old before Dependabot proposes it, and each ecosystem has at most 5 open PRs.
+- **Security updates** arrive as soon as a Dependabot alert opens, grouped into one PR, with no cooldown or PR cap.
+- **Hand-bumped:** `alibaba/open-code-review`, whose commit SHA and `ocr_version` in `ci-codereview.yml` must change together.
+
+Handle each Dependabot PR with the `sdlc-update-dependencies` skill. The AI review skips bot PRs.
+1. If the PR changes `uv.lock`, check it out, run `python scripts/export_constraints.py`, and commit the result. Dependabot does not update `scripts/install-constraints.txt`, and the `test_installer_constraints_match_uv_lock` test stays red until it matches.
+2. If a security PR changed only `scripts/install-constraints.txt`, as in #59, the alert stays open. Lock the fix itself with `uv lock --upgrade-package <name>`, then regenerate.
+3. Merge when CI is green. Read the release notes for major bumps.
+
+Triage every Dependabot alert (the repository's Security tab) within a week: fix it through its PR or a manual bump, or dismiss it on GitHub with a reason. A critical alert on reachable code is a hotfix (`sdlc-hotfix`).
 
 ---
 
@@ -262,9 +276,14 @@ The automated test suite covers the agent ReAct loop with deterministic mocks (z
 # Run every quality gate (syntax, dependency health, test suite), exactly as CI does
 python scripts/check.py
 
+# Same, in an environment created by `uv sync --extra dev`
+uv run python scripts/check.py
+
 # Run only the tests
 pytest
 ```
+
+The dependency gate runs `pip check` when the environment has pip (CI does) and `uv pip check` on the same interpreter when it does not, as in a `uv sync` environment; with neither it fails and says what to install.
 
 For a line-by-line coverage report, install `pytest-cov` (not part of the `dev` extras) and run:
 

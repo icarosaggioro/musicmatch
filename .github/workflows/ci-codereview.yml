@@ -2,7 +2,7 @@ name: ci-codereview
 
 # Advisory AI code review. Never a merge gate.
 # Needs: secret CI_OPENROUTER_API_KEY and variable CI_OCR_LLM_MODEL (no fallback on purpose).
-# Optional: add .github/ocr-rules.json and uncomment the `rule` input to scope review by path.
+# Review is scoped by path with .github/ocr-rules.json (the `rule` input below).
 
 on:
   pull_request:
@@ -34,12 +34,15 @@ jobs:
           fetch-depth: 0
 
       - name: 2. Run Open Code Review
-        uses: alibaba/open-code-review@v1.12.13
+        # Pinned by commit SHA (tags can move). Update both pins together.
+        uses: alibaba/open-code-review@90457245bcd4a0af3ad32856c8a4f03051c43e5f # v1.14.9
         continue-on-error: true
         with:
           llm_url: 'https://openrouter.ai/api/v1'
           llm_auth_token: ${{ secrets.CI_OPENROUTER_API_KEY }}
           llm_model: ${{ vars.CI_OCR_LLM_MODEL }}
+          # The CLI the action installs; its default is `latest`.
+          ocr_version: '1.14.9'
           llm_protocol: 'openai'
           language: 'English'
           sticky_summary: 'true'

@@ -45,7 +45,7 @@
 
 - Agents may draft release notes from the diff. Review them for user-visible impact and for anything the diff cannot show (for example data migrations).
 - Do not let an agent choose the version number alone. It must justify the bump from the change types.
-- The release procedure is a good candidate for a reusable agent skill (LivroJogo packages its go-live process this way). The skill **MUST** stop and ask before pushing a tag or triggering production.
+- The release procedure is a good candidate for a reusable agent skill. The skill **MUST** stop and ask before pushing a tag or triggering production.
 
 ## Checklist
 

@@ -43,8 +43,8 @@ Approval for one action does not carry over to the next.
 CI green · behavior covered by a test · AI review findings triaged at final review · docs and changelog updated · rollback noted for data or deploy changes.
 
 ## AI code review
-It runs automatically on ready PRs and is advisory only. The final reviewer triages its findings, then approves.
+It runs automatically on ready PRs (unless `project.md` says `ai-review: off`) and is advisory only. The final reviewer triages its findings, then approves.
 
 ## Skills
 When starting one of these kinds of task, open `.agents/skills/<name>/SKILL.md` and follow it:
-sdlc-start-task · sdlc-implement-change · sdlc-open-pr · sdlc-review-pr · sdlc-fix-bug · sdlc-hotfix · sdlc-write-adr · sdlc-update-dependencies · sdlc-cut-release · sdlc-rollback · sdlc-incident · sdlc-bootstrap-repo · sdlc-use-ai-agent
+sdlc-start-task · sdlc-implement-change · sdlc-open-pr · sdlc-review-tour · sdlc-review-pr · sdlc-fix-bug · sdlc-hotfix · sdlc-write-adr · sdlc-update-dependencies · sdlc-cut-release · sdlc-rollback · sdlc-incident · sdlc-bootstrap-repo · sdlc-use-ai-agent

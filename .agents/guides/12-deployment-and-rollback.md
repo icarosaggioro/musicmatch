@@ -3,7 +3,7 @@
 ## Rules
 
 1. **MUST** deploy from an immutable reference (a tag or the release branch), never from a developer's branch.
-2. **MUST** have the deploy pipeline verify the reference as its first step and fail with a clear error when it is wrong. LivroJogo's production job aborts if the ref is not `refs/heads/release/lorevault-publish`.
+2. **MUST** have the deploy pipeline verify the reference as its first step and fail with a clear error when it is wrong. For example, the production job aborts if the ref is not `refs/heads/release/<name>`.
 3. **MUST** trigger production deploys manually (`workflow_dispatch` or an approval step) in a protected environment. Integration environments may deploy automatically.
 4. **MUST** run only one deploy per environment at a time (`concurrency` group) with a timeout.
 5. **MUST** take a data snapshot before any migration that changes a persisted schema (guide 13).

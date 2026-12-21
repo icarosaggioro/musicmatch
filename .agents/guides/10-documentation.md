@@ -6,7 +6,7 @@
 2. **MUST** give every repository a `README.md` with the minimum sections below.
 3. **MUST** give every repository a `CHANGELOG.md` (guide 11) and an agent rules file (guide 15).
 4. **MUST** keep one source of truth per fact. Versions, test counts, ADR counts, and command lists live in one place and are linked, or are generated. Do not hand-write numbers that tools can compute.
-5. **MUST** use one canonical name per audience. An internal project name and a commercial product name may both exist (LivroJogo is the internal project; Lore Vault is the commercial product). Document the mapping once in the README and never invent a third spelling.
+5. **MUST** use one canonical name per audience. An internal project name and a commercial product name may both exist. Document the mapping once in the README and never invent a third spelling.
 6. **MUST** mark documents that are no longer current at the top: `Status: historical`, `Status: superseded by <link>`, or `Status: legacy`. Do not leave them to be mistaken for current guidance.
 7. **SHOULD** keep infrastructure details (hosts, IPs, ports) in an operations document, not in policy documents, because they change faster.
 8. **SHOULD** write for a new teammate on their first day. If setup takes more than the steps in the README, fix the README.

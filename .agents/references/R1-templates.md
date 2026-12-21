@@ -274,7 +274,7 @@ check:   <command>   # lint, types, tests, build
 
 ## 10. AI Code Review Workflow (reference)
 
-Modeled on LivroJogo's `ci-livrojogo-codereview.yml`. Adjust names and the model; keep the structure.
+Adjust names and the model; keep the structure.
 
 ```yaml
 name: ci-codereview
@@ -305,12 +305,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: alibaba/open-code-review@v1.12.13   # pin an exact version
+      - uses: alibaba/open-code-review@90457245bcd4a0af3ad32856c8a4f03051c43e5f # v1.14.9, pin by commit SHA
         continue-on-error: true                    # advisory while calibrating
         with:
           llm_url: 'https://openrouter.ai/api/v1'
           llm_auth_token: ${{ secrets.CI_OPENROUTER_API_KEY }}
-          llm_model: ${{ vars.OCR_LLM_MODEL }}     # pin the model; avoid a free-tier fallback
+          llm_model: ${{ vars.CI_OCR_LLM_MODEL }}  # pin the model; avoid a free-tier fallback
+          ocr_version: '1.14.9'                    # pin the CLI too; the default is `latest`
           llm_protocol: 'openai'
           language: 'English'
           sticky_summary: 'true'
@@ -320,7 +321,7 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
 ```
 
-Differences from the reference: `OCR_LLM_MODEL` has no `openrouter/free` fallback, so a missing variable is visible instead of silently changing review quality. Verify the input names against the action's documentation for the version you pin.
+Differences from the reference: the model variable has no `openrouter/free` fallback, so a missing variable is visible instead of silently changing review quality. The action is pinned by commit SHA, because a tag can be moved, and `ocr_version` pins the CLI the action installs, which otherwise floats to `latest`. Update the SHA and `ocr_version` together. Verify the input names against the action's documentation for the version you pin.
 
 Rules file skeleton (`.github/ocr-rules.json`):
 

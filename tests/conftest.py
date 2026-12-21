@@ -43,6 +43,31 @@ SANDBOX_ENV = {
 os.environ.update(SANDBOX_ENV)
 (SANDBOX / "home").mkdir()
 
+
+def _expose_dev_ffmpeg() -> None:
+    """Without FFmpeg on PATH, expose the binary bundled by imageio-ffmpeg (a dev extra) as
+    ``ffmpeg`` in a sandbox folder at the front of PATH, so the FFmpeg tests run on a machine
+    with no system-wide install. A system FFmpeg, when present, is left in charge."""
+    if shutil.which("ffmpeg"):
+        return
+    try:
+        import imageio_ffmpeg
+
+        bundled = Path(imageio_ffmpeg.get_ffmpeg_exe())
+    except (ImportError, RuntimeError):
+        return  # the FFmpeg tests skip, as before
+    bin_dir = SANDBOX / "bin"
+    bin_dir.mkdir()
+    shim = bin_dir / ("ffmpeg.exe" if os.name == "nt" else "ffmpeg")
+    try:
+        shim.symlink_to(bundled)
+    except OSError:  # Windows without symlink rights
+        shutil.copy2(bundled, shim)
+    os.environ["PATH"] = str(bin_dir) + os.pathsep + os.environ.get("PATH", "")
+
+
+_expose_dev_ffmpeg()
+
 _guard = FilesystemGuard([PROJECT_ROOT, REAL_MANAGED_LIBRARY, SANDBOX / "data"])
 
 
