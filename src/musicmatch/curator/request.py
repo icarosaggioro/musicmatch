@@ -362,6 +362,15 @@ class _Parser:
                 if brought.start is not None and self.own.first_move and (self.own.moves[0] - brought.start) * self.own.first_move <= 0:
                     raise RequestError(f"O arco não combina com a energia de '{token.text}' ({brought.start * 100:.0f}).",
                                        token.start, token.end)
+            elif brought.start is None and brought.moves and self.own.start is not None and not self.own.moves:
+                # 'calm, party' with party = 'build to energetic': the word's arc goes on from the request's level.
+                if "energy" in sources:
+                    raise RequestError(f"'{sources['energy']}' e '{token.text}' definem energias diferentes.", token.start, token.end)
+                sources["energy"] = token.text
+                if brought.first_move and (brought.moves[0] - self.own.start) * brought.first_move <= 0:
+                    raise RequestError(f"O arco de '{token.text}' não combina com a energia do pedido ({self.own.start * 100:.0f}).",
+                                       token.start, token.end)
+                result.moves, result.first_move = list(brought.moves), brought.first_move
             for name in ("tempo", "minutes", "harmonic", "variation"):
                 value = getattr(brought, name)
                 if value is None or getattr(self.own, name) is not None:

@@ -193,3 +193,14 @@ def test_energy_along_the_arc():
     assert [request.energy_at(p) for p in (0, 0.25, 0.5, 0.75, 1)] == pytest.approx([0.15, 0.5, 0.85, 0.5, 0.15])
     assert [request.energy_at(-1), request.energy_at(2)] == pytest.approx([0.15, 0.15])
     assert parse("medium").energy_at(0.7) == 0.5 and parse("100 bpm").energy_at(0.5) is None
+
+
+def test_a_word_that_only_moves_continues_from_the_level_of_the_request():
+    """'calm, party' with party = 'build to energetic' climbs, as 'calm, build to energetic' does (OCR on #69)."""
+    assert parse("calm, party", party="build to energetic").arc == (0.15, 0.85)
+    assert parse("party, intense", party="wind down to calm").arc == (0.95, 0.15)
+    assert parse("calm, party", party="build to energetic, over 120 bpm").min_bpm == 120
+    message, where = error("intense, party", party="build to energetic")
+    assert "não combina" in message and where == "party"
+    assert parse("calm, build to upbeat, party", party="build to energetic").arc == (0.15, 0.70)  # the request's own arc wins
+    assert parse("upbeat, evening", evening="calm, build to energetic").arc == (0.70,)  # a word with its own start yields
