@@ -64,6 +64,8 @@ def read_ratings(path: Path) -> Tuple[CuratorLibrary, Dict[int, float]]:
             raise ValueError(f"Line {number}: expected {len(RATING_COLUMNS)} numbers.") from exc
         if rating is None or not 1 <= rating <= 5:
             raise ValueError(f"Line {number}: the rating must be from 1 to 5.")
+        if bpm is not None and bpm <= 0:
+            raise ValueError(f"Line {number}: the tempo must be above 0 BPM.")
         name = f"line {number:04d}"
         tracks.append(TrackFeatures(
             track_id=name, title=name, artist="", seconds=240.0, bpm=bpm, bpm_is_tag=False, bpm_confidence=1.0,

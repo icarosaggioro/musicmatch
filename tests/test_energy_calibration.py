@@ -94,6 +94,7 @@ def test_forty_anonymous_rows_tell_the_same_as_the_whole_library(library, tmp_pa
 @pytest.mark.parametrize("line,complaint", [
     ("-10,5,100,3,1500,0.7,6", "Line 3: the rating"), ("-10,5,100,3,1500,0.7,", "Line 3: the rating"),
     ("-10,5,abc,3,1500,0.7,3", "Line 3: expected 7"), ("-10,5,100,3", "Line 3: expected 7"),
+    ("-10,5,0,3,1500,0.7,3", "Line 3: the tempo"), ("-10,5,-90,3,1500,0.7,3", "Line 3: the tempo"),
 ])
 def test_wrong_lines_are_named(tmp_path, line, complaint):
     path = tmp_path / "r.csv"
