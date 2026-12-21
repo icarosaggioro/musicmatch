@@ -142,3 +142,16 @@ def test_analyze_show_accepts_short_ids_and_tells_the_energy(run, repo, add):  #
     assert "Densidade rítmica  : 3.3 ataques/s" in out and "Brilho" in out
     assert "Energia: 100 de 100" in out
     assert "não encontrada" in run("/analyze show trk_ffff")
+
+
+
+def test_why_leaves_out_the_line_of_ranks_when_none_is_known(capsys):
+    from musicmatch.domain.curation import CuratedPick, CuratedSet, CurationRequest
+    from musicmatch.domain.models import Track
+    from musicmatch.ui.renderer import ConsoleUI
+
+    track = Track(id="trk_x", title="x", artist="y", album="", genre="", duration_seconds=200, bitrate_kbps=1, bpm=100, file_path="x")
+    curated = CuratedSet(request=CurationRequest(text="calm"), picks=[CuratedPick(track=track, seconds=200, energy=0.2)],
+                         created_at="2026-12-21")
+    ConsoleUI().render_pick_explanation(curated, 1)
+    assert not [line for line in capsys.readouterr().out.splitlines() if line.strip() in ("", "·") and line]

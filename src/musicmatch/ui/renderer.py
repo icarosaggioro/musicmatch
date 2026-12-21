@@ -670,7 +670,8 @@ class ConsoleUI:
         labels = {"loudness": "volume", "density": "densidade rítmica", "tempo": "andamento", "brightness": "brilho",
                   "steadiness": "constância", "fullness": "preenchimento"}
         ranks = sorted(pick.energy_ranks.items(), key=lambda item: -item[1])
-        print("                " + " · ".join(f"{labels.get(name, name)} {rank * 100:.0f}" for name, rank in ranks))
+        if ranks:
+            print("                " + " · ".join(f"{labels.get(name, name)} {rank * 100:.0f}" for name, rank in ranks))
         if pick.tempo_fit == "DOUBTFUL":
             print(f"  Andamento   : {self._pick_tempo(pick)}, usada porque faltavam faixas com andamento certo")
         elif pick.tempo_fit == "SURE":
