@@ -18,21 +18,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Mixer (Front 7, ADR 0025, #45): `/queue-mix [on|off]` plays the queue like a DJ. One sound device stays open, so there is no silence between tracks, and the beats of both songs are aligned through each transition while the tempo glides from one to the other, without changing the pitch. Songs whose keys clash overlap for one bar only; songs without a steady beat or with tempos too far apart are crossfaded. The mode is kept across restarts and shown in `/queue` and at startup. It needs no new measurement of the library and no new dependency. Off by default. Limits: see "Known limits" in the README.
 - Energy score of every analysed track, relative to your library, shown by `/analyze show <id>`. `scripts/rate_energy.py` plays excerpts of your tracks and collects your ratings in an anonymous CSV (it also runs with 0.3.3), and `scripts/calibrate_energy.py` compares them with the score and suggests weights. The default weights were compared with 40 tracks rated by ear and kept.
 - The play history records how each play ended (finished, skipped, stopped), also for plays too short to count. Play counters are unchanged.
+
+### Changed
+- The acoustic analysis also measures rhythmic density, brightness, curve fullness and the loudness of the start and the end (analysis version 2). **Run `/analyze` once after upgrading**: every track is measured again (you can interrupt and resume it). Existing results, duplicates included, keep working meanwhile.
+- The test suite is faster (shorter synthetic songs, shared measurements, a quicker synthesiser); no test was removed.
+
+### Fixed
+- `/analyze show` accepts the short track IDs that `/list` and `/search` display.
+
+## [0.3.4] - 2026-12-20
+### Added
 - `imageio-ffmpeg` in the `dev` extras: when FFmpeg is not on the `PATH`, `tests/conftest.py` exposes its bundled binary as `ffmpeg` for the test session, so the FFmpeg tests run without a system-wide install. Runtime dependencies and `scripts/install-constraints.txt` are unchanged.
 - Dependabot (`.github/dependabot.yml`, #58): weekly updates of the `uv` lock and GitHub Actions, minor and patch bumps grouped, a 7-day cooldown, at most 5 open PRs per ecosystem, and security updates grouped into one PR. `alibaba/open-code-review` stays hand-bumped. Commits use the new `deps` scope.
 - `scripts/export_constraints.py` regenerates `scripts/install-constraints.txt` from `uv.lock` and keeps its header, which `uv export -o` used to drop. Tests check the header and the stale-pin detection (#58).
 
 ### Changed
-- The acoustic analysis also measures rhythmic density, brightness, curve fullness and the loudness of the start and the end (analysis version 2). **Run `/analyze` once after upgrading**: every track is measured again (you can interrupt and resume it). Existing results, duplicates included, keep working meanwhile.
-- The test suite is faster (shorter synthetic songs, shared measurements, a quicker synthesiser); no test was removed.
 - `scripts/check.py` runs in `uv sync` environments too (#67): the dependency gate uses `pip check` when the interpreter has pip and `uv pip check` on the same interpreter otherwise, and fails with an install hint when neither is available.
 - `google-genai` 2.31 → 3.7 (#64). SDK 3 defaults the Gemini Developer API to `v1`, which lacks the `-preview` models and the `*-latest` aliases that `/model` can select, so the agent pins `v1beta` as before. The SDK now uses `httpx2` instead of `httpx`.
 - Dependency updates (#63): miniaudio 1.73, numpy 2.5.5, pydantic 2.14.4, send2trash 2.2.0 (fixes the path validation advisory GHSA-fgv9-r74r-hqmx), yt-dlp 2026.12.6, pytest 9.2.0, pytest-asyncio 1.5.0.
+- Dependency updates (#72): google-genai 3.9.0, mediafile 0.18.0 (reads compact `YYYYMMDD` dates correctly), yt-dlp 2026.12.12.
 - SDLC package updated from 1.2.0 to 1.5.0 (#56): new `sdlc-review-tour` skill, `sdlc-review-pr` reads non-trivial PRs from a local checkout with a tour, guide 07 pins AI review actions by commit SHA, and `.agents/SDLC_VERSION` now records the installed version so future installs update package-owned files in place. `project.md` declares `ai-review: on`.
 - AI review workflow: Open Code Review moves from v1.12.13 to v1.14.9, pinned by commit SHA, and `ocr_version: '1.14.9'` pins the CLI the action installs, which defaulted to `latest` (#56).
-
-### Fixed
-- `/analyze show` accepts the short track IDs that `/list` and `/search` display.
+- CI: `actions/checkout` and `actions/setup-python` move to v7 (#61, #62).
 
 ### Security
 - Locked dependencies (`uv.lock` and `scripts/install-constraints.txt`) move `certifi` to 2026.11.20 (GHSA-6q48-6c7w-9gw2, critical: bundled emSign roots with compromised intermediate keys) and `pyasn1` to 0.6.5 (GHSA-2qm8-x737-gmw5, GHSA-mm57-4v3p-rchx, GHSA-9m75-vc3g-4x39, GHSA-fm9c-5rcf-2q5p, high: quadratic-time decoding). Run `scripts/install.ps1` again to upgrade an installed copy (#59).
@@ -162,7 +169,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Architecture Documentation**:
   - ADRs 0001 to 0009 recording every foundational decision of the system.
 
-[Unreleased]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.0...v0.3.1

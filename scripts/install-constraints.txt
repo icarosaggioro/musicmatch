@@ -12,13 +12,13 @@ cryptography==50.0.2
 distro==1.9.0
 filetype==1.2.0
 google-auth==2.62.0
-google-genai==3.7.0
+google-genai==3.9.0
 h11==0.16.0 ; sys_platform != 'emscripten'
 httpcore2==2.18.1 ; sys_platform != 'emscripten'
 httpx2==2.18.1
 httpx2-jsfetch==1.0 ; sys_platform == 'emscripten'
 idna==3.20
-mediafile==0.17.0
+mediafile==0.18.0
 miniaudio==1.73
 mutagen==1.48.1
 numpy==2.5.5
@@ -42,4 +42,4 @@ typing-extensions==4.16.0
 typing-inspection==0.4.4
 urllib3==2.8.0
 websockets==16.1.1
-yt-dlp==2026.12.6
+yt-dlp==2026.12.12
