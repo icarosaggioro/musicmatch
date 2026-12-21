@@ -300,6 +300,7 @@ pytest --cov=musicmatch --cov-report=term-missing
 
 All architectural decisions and research references are persisted and versioned in the repository:
 - [CONTEXT.md](CONTEXT.md): Ubiquitous Language dictionary defining strict domain terminology and terms to avoid.
+- [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md): System guidelines, engineering personas, and architectural roadmap.
 - [docs/RESEARCH_INDEX.md](docs/RESEARCH_INDEX.md): Research map covering MPEG-1/2 Layer III specs, disk I/O strategies, SQLite FTS5/vector indexing, and agent framework comparisons.
 - [docs/ROADMAP.md](docs/ROADMAP.md): Functional roadmap with the status of each feature front and links to its issues.
 - [CHANGELOG.md](CHANGELOG.md): Release history.

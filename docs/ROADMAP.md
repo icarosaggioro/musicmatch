@@ -306,4 +306,4 @@ Play the curator's set like a DJ: no silence between songs, beats aligned throug
 1. **Test-Driven Development (TDD)**: Every new tool, command or service ships with unit tests using proper mocks (no real network calls and no dependency on sound devices in CI tests).
 2. **Security Isolation**: Strictly follow the SSRF, DoS and parameter-injection hardening rules documented for `yt-dlp`.
 3. **Cross-Platform Compatibility**: File paths and audio decoders must work correctly on native Windows/NTFS.
-4. **Language Conventions**: Everything stored in the repository (code, commits, docs) is in English; conversation with the user follows the user's language.
+4. **Language Conventions**: Follow `.agents/rules/instructions.md`: everything stored in the repository (code, commits, docs) is in English; conversation with the user follows the user's language.
