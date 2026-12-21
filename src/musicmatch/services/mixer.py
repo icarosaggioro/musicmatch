@@ -37,7 +37,10 @@ PREPARATION_SECONDS = 10.0
 
 
 def to_stereo(chunk: np.ndarray) -> np.ndarray:
-    return np.repeat(chunk, 2, axis=1) if chunk.shape[1] == 1 else chunk
+    """Mono is doubled; more than two channels keep the front left and right (the WAV fallback does not downmix)."""
+    if chunk.shape[1] == 1:
+        return np.repeat(chunk, 2, axis=1)
+    return chunk[:, :CHANNELS] if chunk.shape[1] > CHANNELS else chunk
 
 
 class StereoStream(PcmStream):
@@ -158,8 +161,15 @@ class TransitionMixer:
         if stream.format.sample_rate != sample_rate:
             stream.close()
             raise ValueError(f"{stream.format.sample_rate} Hz after {sample_rate} Hz")
-        chunks = stream.chunks()
-        return self._after_the_end(_read_head(chunks, sample_rate), chunks, stream)
+        try:
+            chunks = stream.chunks()
+            head = _read_head(chunks, sample_rate)
+            if not head.size:
+                raise AudioDecodeError("no audio samples could be decoded")
+            return self._after_the_end(head, chunks, stream)
+        except BaseException:
+            stream.close()
+            raise
 
     @staticmethod
     def _after_the_end(head: np.ndarray, chunks: Iterator[np.ndarray], stream: PcmStream) -> PreparedTransition:

@@ -29,7 +29,10 @@ class RecordingOutput:
     @property
     def audio(self) -> np.ndarray:
         """Everything sent to every device that was opened, in order."""
-        return np.concatenate([block for handle in self.handles for block in handle.blocks])
+        blocks = [block for handle in self.handles for block in handle.blocks]
+        if blocks:
+            return np.concatenate(blocks)
+        return np.zeros((0, self.handles[0].channels if self.handles else 2), dtype=np.float32)
 
 
 class RecordingHandle:

@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import threading
 import time
+import wave
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -19,7 +20,8 @@ from mix_synth import MARKER_A, MARKER_B, beat_offsets, song
 from musicmatch.domain.models import Track
 from musicmatch.domain.player import PlayerState
 from musicmatch.services.audio_decoder import AudioDecoder
-from musicmatch.services.mixer import TransitionMixer
+from musicmatch.services.audio_decoder import AudioDecodeError, PcmFormat, PcmStream
+from musicmatch.services.mixer import TransitionMixer, to_stereo
 from musicmatch.services.player import MiniaudioOutput, PlayerService, _find_sound
 from musicmatch.storage.playback_store import SQLitePlaybackStore
 from musicmatch.storage.sqlite_repo import SQLiteTrackRepository
@@ -609,3 +611,43 @@ def test_a_next_track_that_ends_before_the_player_catches_up_still_moves_the_que
     finally:
         gate.set()
         player.shutdown()
+
+
+
+@pytest.mark.parametrize("mix", [False, True])
+def test_a_file_without_a_single_sample_is_reported_and_not_counted(tracks, recorded, tmp_path, mix):
+    """It used to 'finish' at once, count as played and enter the history as heard to the end (OCR on #69)."""
+    empty = tmp_path / "empty.wav"
+    with wave.open(str(empty), "wb") as file:
+        file.setnchannels(2)
+        file.setsampwidth(2)
+        file.setframerate(SR)
+    player, _, events = recorded(mix=mix)
+    play_all(player, events, tracks("a"), make_track(empty, "empty", 24.0), tracks("b"))
+    assert [title for title, _ in started(events)] == ["a", "b"]
+    assert [e.track.title for e in events if e.kind == "TRACK_ERROR"] == ["empty"]
+    assert "empty" not in [e.track.title for e in events if e.kind == "PLAY_COUNTED"]
+
+
+def test_following_closes_the_file_when_it_cannot_be_read(tmp_path):
+    closed = []
+
+    class Broken(PcmStream):
+        def chunks(self):
+            raise AudioDecodeError("broken in the middle")
+            yield  # a generator
+
+        def close(self):
+            closed.append(True)
+
+    decoder = MagicMock()
+    decoder.open.return_value = Broken(PcmFormat(SR, 2))
+    with pytest.raises(AudioDecodeError):
+        TransitionMixer(decoder).follow(make_track(tmp_path / "x.wav", "x", 24.0), SR, threading.Event())
+    assert closed == [True]
+
+
+def test_more_than_two_channels_become_two():
+    six = np.arange(12, dtype=np.float32).reshape(2, 6)
+    assert to_stereo(six).tolist() == [[0, 1], [6, 7]]
+    assert to_stereo(np.ones((3, 1), dtype=np.float32)).shape == (3, 2)

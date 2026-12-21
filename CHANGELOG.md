@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - `/analyze show` accepts the short track IDs that `/list` and `/search` display.
+- A file without a single audio sample is reported as unplayable and skipped, instead of counting as played and entering the history as heard to the end.
 
 ## [0.3.4] - 2026-12-20
 ### Added

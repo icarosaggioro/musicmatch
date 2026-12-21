@@ -304,8 +304,14 @@ class _Session:
 
     @property
     def failed_before_audio(self) -> bool:
+        """Nothing could be decoded: an error, or a file without a single sample (from its start; a resume
+        point at the very end of a file is no error)."""
         with self._cond:
-            return self._producer_done and self.error is not None and self._buffered == 0 and self.frames_played == 0
+            if not (self._producer_done and self._buffered == 0 and self.frames_played == 0):
+                return False
+            if self.error is None and self.start_offset == 0:
+                self.error = "no audio samples could be decoded"
+            return self.error is not None
 
     # -- mix mode: the next session ------------------------------------------
     def attach(self, successor: "_Session", stop_frame: Optional[int]) -> bool:
