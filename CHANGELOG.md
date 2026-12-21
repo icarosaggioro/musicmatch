@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `scripts/check.py` runs in `uv sync` environments too (#67): the dependency gate uses `pip check` when the interpreter has pip and `uv pip check` on the same interpreter otherwise, and fails with an install hint when neither is available.
 - `google-genai` 2.31 → 3.7 (#64). SDK 3 defaults the Gemini Developer API to `v1`, which lacks the `-preview` models and the `*-latest` aliases that `/model` can select, so the agent pins `v1beta` as before. The SDK now uses `httpx2` instead of `httpx`.
 - Dependency updates (#63): miniaudio 1.73, numpy 2.5.5, pydantic 2.14.4, send2trash 2.2.0 (fixes the path validation advisory GHSA-fgv9-r74r-hqmx), yt-dlp 2026.12.6, pytest 9.2.0, pytest-asyncio 1.5.0.
+- Dependency updates (#72): google-genai 3.9.0, mediafile 0.18.0 (reads compact `YYYYMMDD` dates correctly), yt-dlp 2026.12.12.
 - SDLC package updated from 1.2.0 to 1.5.0 (#56): new `sdlc-review-tour` skill, `sdlc-review-pr` reads non-trivial PRs from a local checkout with a tour, guide 07 pins AI review actions by commit SHA, and `.agents/SDLC_VERSION` now records the installed version so future installs update package-owned files in place. `project.md` declares `ai-review: on`.
 - AI review workflow: Open Code Review moves from v1.12.13 to v1.14.9, pinned by commit SHA, and `ocr_version: '1.14.9'` pins the CLI the action installs, which defaulted to `latest` (#56).
 - CI: `actions/checkout` and `actions/setup-python` move to v7 (#61, #62).
