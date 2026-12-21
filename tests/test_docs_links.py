@@ -12,15 +12,12 @@ from pathlib import Path
 import pytest
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-EXCLUDED_PREFIXES = (".agents/", ".claude/", ".venv/", "venv/", ".pytest_cache/")
+EXCLUDED_PREFIXES = (".agents/", ".claude/")
 # Markdown inline links: [text](target), ignoring an optional "title".
 LINK_PATTERN = re.compile(r"\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 
 
 def _project_docs() -> list[str]:
-    if not (ROOT_DIR / ".git").exists():  # source export: no git index to ask
-        found = (p.relative_to(ROOT_DIR).as_posix() for p in ROOT_DIR.rglob("*.md"))
-        return sorted(p for p in found if not p.startswith(EXCLUDED_PREFIXES))
     tracked = subprocess.run(
         ["git", "ls-files", "--", "*.md"],
         cwd=ROOT_DIR,

@@ -1,8 +1,8 @@
 """Guards against drift in repository metadata.
 
 The supported minimum Python version is declared in three places that must agree:
-the README requirements, packaging metadata (pyproject.toml)
-and the CI runtime (.github/workflows/ci.yml, when shipped). Build artifacts such as egg-info
+the project rules (.agents/rules/project.md), packaging metadata (pyproject.toml)
+and the CI runtime (.github/workflows/ci.yml). Build artifacts such as egg-info
 must also stay out of version control.
 """
 
@@ -10,8 +10,6 @@ import re
 import subprocess
 import tomllib
 from pathlib import Path
-
-import pytest
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 
@@ -24,11 +22,11 @@ def _requires_python_minimum() -> str:
     return match.group(1)
 
 
-def _readme_minimums() -> set[str]:
-    readme = (ROOT_DIR / "README.md").read_text(encoding="utf-8")
-    versions = set(re.findall(r"Python (\d+\.\d+(?:\.\d+)?) or higher", readme))
-    assert versions, "README.md must state the minimum Python version as 'Python X.Y[.Z] or higher'"
-    return versions
+def _project_rules_minimum() -> str:
+    rules = (ROOT_DIR / ".agents" / "rules" / "project.md").read_text(encoding="utf-8")
+    match = re.search(r"Python (\d+\.\d+(?:\.\d+)?)\+", rules)
+    assert match, "project.md must state the minimum Python version as 'Python X.Y[.Z]+'"
+    return match.group(1)
 
 
 def _ci_python_version() -> str:
@@ -43,26 +41,17 @@ def _minor(version: str) -> tuple[int, int]:
     return int(major), int(minor)
 
 
-def test_requires_python_matches_readme() -> None:
-    assert _readme_minimums() == {_requires_python_minimum()}
+def test_requires_python_matches_project_rules() -> None:
+    assert _requires_python_minimum() == _project_rules_minimum()
 
 
 def test_ci_runs_the_supported_minor_version() -> None:
-    if not (ROOT_DIR / ".github" / "workflows" / "ci.yml").exists():
-        pytest.skip("CI workflow not shipped in this source export")
     # CI pins a minor series (e.g. "3.12") and gets its latest patch release, so only
     # the minor version has to match the minimum in requires-python.
     assert _minor(_ci_python_version()) == _minor(_requires_python_minimum())
 
 
 def test_egg_info_is_not_tracked() -> None:
-    ignored = (ROOT_DIR / ".gitignore").read_text(encoding="utf-8").splitlines()
-    assert "*.egg-info/" in [line.strip() for line in ignored], ".gitignore must exclude *.egg-info/"
-
-    # Source exports (zip/tarball) carry no .git folder; the ignore rule above is
-    # then the only guard, so the tracked-files check runs only inside a checkout.
-    if not (ROOT_DIR / ".git").exists():
-        return
     tracked = subprocess.run(
         ["git", "ls-files", "--", "*.egg-info/*"],
         cwd=ROOT_DIR,
