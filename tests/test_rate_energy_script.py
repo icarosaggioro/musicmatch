@@ -4,6 +4,7 @@ It repeats two measurements of musicmatch.dsp. The first tests here keep both co
 ratings made with other numbers than the app's would calibrate the wrong thing.
 """
 
+import array
 import csv
 import hashlib
 import importlib.util
@@ -12,6 +13,8 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import numpy as np
@@ -285,6 +288,32 @@ def test_a_small_or_unreadable_catalog_says_what_to_do(run, tmp_path):
     assert not (tmp_path / "nothing.db").exists()
 
 
+
+def test_a_count_below_one_is_refused(run, capsys):
+    with pytest.raises(SystemExit) as exit_:
+        run(count=0)
+    assert exit_.value.code == 2 and "--count must be at least 1" in capsys.readouterr().err
+
+
+def test_a_measurement_still_running_does_not_hold_up_the_next_track_or_quitting(script, run, monkeypatch):
+    """A skipped track's measurement keeps running; the next track and 'q' must not wait for it."""
+    measure, release, calls = script.measure, threading.Event(), []
+
+    def slow_first(path, ffmpeg):
+        calls.append(path)
+        if len(calls) == 1:
+            release.wait(10)
+        return measure(path, ffmpeg)
+
+    monkeypatch.setattr(script, "measure", slow_first)
+    started = time.monotonic()
+    try:
+        code, rows, _ = run("s", "3", "q")
+    finally:
+        release.set()
+    assert code == 0 and [row["rating"] for row in rows] == ["3"]
+    assert time.monotonic() - started < 5
+
 def test_the_fullest_catalog_is_found_by_itself(script, catalog, tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()
@@ -334,3 +363,46 @@ def test_it_plays_through_a_real_device_stack(script, monkeypatch):
     monkeypatch.setenv("MUSICMATCH_AUDIO_BACKEND", "nonsense")
     with pytest.raises(KeyError):
         script.Playing(np.zeros((4410, 1), dtype=np.float32), 44100)
+
+
+
+def wav_header(channels: int) -> bytearray:
+    header = bytearray(44)
+    header[0:4], header[8:12], header[36:40] = b"RIFF", b"WAVE", b"data"
+    header[22:24] = channels.to_bytes(2, "little")
+    return header
+
+
+@pytest.mark.parametrize("output", [
+    pytest.param(bytes(wav_header(0)) + bytes(16), id="no channels"),
+    pytest.param(bytes(wav_header(2))[:40], id="cut short"),
+    pytest.param(bytes(wav_header(7)) + bytes(16), id="seven channels"),
+])
+def test_unreadable_ffmpeg_output_is_an_unplayable_file(script, monkeypatch, output):
+    monkeypatch.setattr(script.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=output))
+    with pytest.raises(script.Unplayable):
+        script.decode("song.mp3", "ffmpeg", 0.0, 10.0)
+
+
+def test_the_miniaudio_stream_is_closed_when_decoding_fails(script, monkeypatch):
+    class Stream:
+        closed = False
+
+        def __init__(self, *_args, **_kwargs):
+            self.blocks = iter([array.array("f", [0.0] * 3)])  # an odd number of samples cannot be two channels
+
+        def __iter__(self):
+            return self
+
+        def __next__(self):
+            return next(self.blocks)
+
+        def close(self):
+            Stream.closed = True
+
+    info = type("Info", (), {"nchannels": 2, "sample_rate": 8000})()
+    monkeypatch.setattr(script.miniaudio, "get_file_info", lambda path: info)
+    monkeypatch.setattr(script.miniaudio, "stream_file", Stream)
+    with pytest.raises(script.Unplayable):
+        script.decode("song.mp3", None, 0.0, 1.0)
+    assert Stream.closed

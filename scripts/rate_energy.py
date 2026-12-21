@@ -28,7 +28,8 @@ import shutil
 import sqlite3
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
+import threading
+from concurrent.futures import Future
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Tuple
@@ -256,6 +257,8 @@ def decode(path: str, ffmpeg: Optional[str], start: float, seconds: float) -> Tu
     if done.returncode != 0 or data < 0:
         raise Unplayable("FFmpeg could not decode it")
     channels = int.from_bytes(done.stdout[22:24], "little")
+    if channels not in (1, 2) or data + 8 > len(done.stdout):  # always 1 or 2: aformat asks for mono|stereo
+        raise Unplayable("FFmpeg output was not a readable WAV")
     samples = np.frombuffer(done.stdout, dtype="<f4", offset=data + 8, count=(len(done.stdout) - data - 8) // 4)
     return samples[: samples.size // channels * channels].reshape(-1, channels), FFMPEG_RATE
 
@@ -267,13 +270,17 @@ def _decode_with_miniaudio(path: str, start: float, seconds: float) -> Tuple[np.
         channels, rate, wanted = min(2, info.nchannels), info.sample_rate, int(seconds * info.sample_rate)
         stream = miniaudio.stream_file(path, output_format=miniaudio.SampleFormat.FLOAT32, nchannels=channels,
                                        sample_rate=rate, frames_to_read=rate, seek_frame=int(start * rate))
-        blocks: List[np.ndarray] = []
+    except (miniaudio.MiniaudioError, OSError, ValueError) as exc:
+        raise Unplayable(type(exc).__name__) from exc
+    blocks: List[np.ndarray] = []
+    try:
         while wanted > 0 and (block := next(stream, None)) is not None:
             blocks.append(np.array(block, dtype=np.float32).reshape(-1, channels)[:wanted])
             wanted -= blocks[-1].shape[0]
-        stream.close()
     except (miniaudio.MiniaudioError, OSError, ValueError) as exc:
         raise Unplayable(type(exc).__name__) from exc
+    finally:
+        stream.close()  # the stream holds the file open until it is closed
     if not blocks:
         raise Unplayable("no audio")
     return np.concatenate(blocks), rate
@@ -380,6 +387,23 @@ def ask(track: Candidate, ffmpeg: Optional[str], label: str) -> str:
             return answer
 
 
+def in_background(function, *args) -> Future:
+    """Runs `function` in a thread of its own. A result nobody waits for any more (the track was skipped,
+    or the session ended) holds nothing up: the next measurement does not queue behind it, and quitting
+    does not wait for it to finish."""
+    future: Future = Future()
+
+    def run() -> None:
+        future.set_running_or_notify_cancel()
+        try:
+            future.set_result(function(*args))
+        except BaseException as exc:  # handed to whoever calls result()
+            future.set_exception(exc)
+
+    threading.Thread(target=run, daemon=True).start()
+    return future
+
+
 def rate_tracks(groups: List[List[Candidate]], rows: List[List[str]], output: Path, ffmpeg: Optional[str]) -> int:
     """Asks for one rating per group; returns how many files could not be used."""
     done = {tuple(row[i] for i in CATALOG_COLUMNS) for row in rows}
@@ -387,47 +411,44 @@ def rate_tracks(groups: List[List[Candidate]], rows: List[List[str]], output: Pa
     total, unusable, position = len(rows) + len(waiting), 0, 0
     history: List[Tuple[int, List[str]]] = []  # (position, row) of this session, to go back
     turn: Dict[int, int] = {}  # the track of each group that is up; the earlier ones were skipped or unusable
-    with ThreadPoolExecutor(max_workers=1) as worker:
-        while position < len(waiting):
-            group, at = waiting[position], turn.get(position, 0)
-            if at >= len(group):
-                position += 1
-                continue
-            track = group[at]
-            turn[position] = at + 1
-            if not os.path.isfile(track.path):
-                unusable += 1
-                continue
-            measuring = worker.submit(measure, track.path, ffmpeg)  # while you listen
-            try:
-                answer = ask(track, ffmpeg, f"{len(rows) + 1:>2}/{total}")
-                if answer in ("q", "b", "s"):
-                    measuring.cancel()  # not needed any more, if it has not started yet
-                if answer == "q":
-                    break
-                if answer == "b":
-                    turn[position] = at
-                    if history:
-                        position, row = history.pop()
-                        rows.remove(row)
-                        save(output, rows)
-                        turn[position] -= 1
-                    else:
-                        print("  There is nothing to go back to in this session.")
-                    continue
-                if answer == "s":
-                    continue
-                density, bright = measuring.result()
-            except Unplayable:
-                print("  That file could not be read: here is another one.")
-                unusable += 1
-                continue
-            lufs, loudness_range, bpm, full = track.known
-            row = [lufs, loudness_range, bpm, _number(density, 2), _number(bright, 1), full, answer]
-            rows.append(row)
-            save(output, rows)
-            history.append((position, row))
+    while position < len(waiting):
+        group, at = waiting[position], turn.get(position, 0)
+        if at >= len(group):
             position += 1
+            continue
+        track = group[at]
+        turn[position] = at + 1
+        if not os.path.isfile(track.path):
+            unusable += 1
+            continue
+        measuring = in_background(measure, track.path, ffmpeg)  # while you listen
+        try:
+            answer = ask(track, ffmpeg, f"{len(rows) + 1:>2}/{total}")
+            if answer == "q":
+                break
+            if answer == "b":
+                turn[position] = at
+                if history:
+                    position, row = history.pop()
+                    rows.remove(row)
+                    save(output, rows)
+                    turn[position] -= 1
+                else:
+                    print("  There is nothing to go back to in this session.")
+                continue
+            if answer == "s":
+                continue
+            density, bright = measuring.result()
+        except Unplayable:
+            print("  That file could not be read: here is another one.")
+            unusable += 1
+            continue
+        lufs, loudness_range, bpm, full = track.known
+        row = [lufs, loudness_range, bpm, _number(density, 2), _number(bright, 1), full, answer]
+        rows.append(row)
+        save(output, rows)
+        history.append((position, row))
+        position += 1
     return unusable
 
 
@@ -437,6 +458,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--db", type=Path, help="the catalog ('musicmatch --paths' shows it); found by itself otherwise")
     parser.add_argument("--count", type=int, default=40, help="how many tracks to rate (default: 40)")
     args = parser.parse_args(argv)
+    if args.count < 1:
+        parser.error("--count must be at least 1")
 
     try:
         rows = load(args.output)
