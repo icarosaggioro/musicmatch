@@ -30,7 +30,7 @@ With the data, persistence and harness foundations validated, this document defi
 | **Front 6: Multi-Turn Conversational Session & Subagents (Gemini)** | ⏸ Deferred (ADR 0023) | Issue #12 |
 | **Front 7: Mixer (beat-matched transitions)** | ✅ Implemented, not yet released (`/queue-mix`) | [ADR 0025](adr/0025-mixer-beat-matched-transitions-prepared-ahead-of-time.md) · issue #45 |
 
-Issue and PR numbers refer to `example-user/musicmatch` on GitHub.
+Issue and PR numbers refer to `icarosaggioro/musicmatch` on GitHub.
 
 ---
 

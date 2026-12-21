@@ -1,9 +1,9 @@
 # 0022. Per-User Data Folder and an Interim Windows Install Script
 
-**Status:** Proposed. The install script is an **interim** solution: the owner prefers a fuller installer, which [issue #33](https://github.com/example-user/musicmatch/issues/33) will revisit soon. The data-folder rule (decision 1) is meant to outlive it.
+**Status:** Proposed. The install script is an **interim** solution: the owner prefers a fuller installer, which [issue #33](https://github.com/icarosaggioro/musicmatch/issues/33) will revisit soon. The data-folder rule (decision 1) is meant to outlive it.
 
 ## Context
-MusicMatch was only ever run from a source checkout. Installing it on a second Windows PC took Python 3.14.6, uv, a git clone, hand-editing `.env` and installing FFmpeg ([issue #32](https://github.com/example-user/musicmatch/issues/32)). Two defects blocked any real install:
+MusicMatch was only ever run from a source checkout. Installing it on a second Windows PC took Python 3.14.6, uv, a git clone, hand-editing `.env` and installing FFmpeg ([issue #32](https://github.com/icarosaggioro/musicmatch/issues/32)). Two defects blocked any real install:
 - `config.py` derived every data path from `__file__` (`<repo>/data/...` and `<repo>/.env`). In a non-editable install that resolves inside the Python environment, for example `<venv>\Lib\data\musicmatch.db`. A reinstall or upgrade would wipe the catalog, the play history, the playlists and the API key.
 - Without `GEMINI_API_KEY` the app refused to start, although every slash command works without the agent.
 

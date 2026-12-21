@@ -16,11 +16,11 @@
 
 .EXAMPLE
     # From any PowerShell window (downloads and runs the latest version from main):
-    powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/example-user/musicmatch/main/scripts/install.ps1 | iex"
+    powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/icarosaggioro/musicmatch/main/scripts/install.ps1 | iex"
 
 .EXAMPLE
     # A specific branch or tag:
-    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/example-user/musicmatch/main/scripts/install.ps1))) -Ref v0.3.0
+    & ([scriptblock]::Create((irm https://raw.githubusercontent.com/icarosaggioro/musicmatch/main/scripts/install.ps1))) -Ref v0.3.0
 
 .EXAMPLE
     # From a local checkout (development):
@@ -47,7 +47,7 @@ $ProgressPreference = "SilentlyContinue"  # Invoke-WebRequest is many times slow
 # Windows PowerShell 5.1 defaults to TLS 1.0/1.1, which GitHub and gyan.dev refuse.
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$Repo = "example-user/musicmatch"
+$Repo = "icarosaggioro/musicmatch"
 $UvVersion = "0.12.24"
 $PythonRequest = ">=3.12,<3.15"
 $FFmpegUrl = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"

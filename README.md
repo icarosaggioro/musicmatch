@@ -4,7 +4,7 @@
 > A hands-on, educational engineering laboratory exploring Digital Signal Processing (DSP), music curation and Modern Systems Architecture.
 
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
-[![CI](https://github.com/example-user/musicmatch/actions/workflows/ci.yml/badge.svg)](https://github.com/example-user/musicmatch/actions/workflows/ci.yml)
+[![CI](https://github.com/icarosaggioro/musicmatch/actions/workflows/ci.yml/badge.svg)](https://github.com/icarosaggioro/musicmatch/actions/workflows/ci.yml)
 [![Architecture](https://img.shields.io/badge/architecture-Harness%20%7C%20Pydantic%20V2-orange.svg)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -79,7 +79,7 @@ The project follows a didactic, incremental **Walking Skeleton** strategy: estab
 ### Install on Windows (one command)
 Works on 64-bit Windows 10 and 11, on a normal user account (no administrator rights, no Python needed beforehand). Open **PowerShell** (Start menu → type `PowerShell`) and paste:
 ```powershell
-powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/example-user/musicmatch/main/scripts/install.ps1 | iex"
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/icarosaggioro/musicmatch/main/scripts/install.ps1 | iex"
 ```
 The installer ([`scripts/install.ps1`](scripts/install.ps1)) takes a few minutes the first time. It:
 1. installs [uv](https://docs.astral.sh/uv/), the Python package manager, if it is missing;
@@ -99,9 +99,9 @@ Your music files are never touched. uv and its Python stay installed for other t
 
 **Installing a branch or tag** (for testing before a merge):
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/example-user/musicmatch/main/scripts/install.ps1))) -Ref feat/32-windows-install
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/icarosaggioro/musicmatch/main/scripts/install.ps1))) -Ref feat/32-windows-install
 ```
-This installer is an interim solution ([ADR 0022](docs/adr/0022-per-user-data-folder-and-interim-windows-install-script.md)); a full setup wizard is planned in [issue #33](https://github.com/example-user/musicmatch/issues/33).
+This installer is an interim solution ([ADR 0022](docs/adr/0022-per-user-data-folder-and-interim-windows-install-script.md)); a full setup wizard is planned in [issue #33](https://github.com/icarosaggioro/musicmatch/issues/33).
 
 ### Where your data lives
 | Copy of MusicMatch | Settings (`.env`) and data (catalog, logs, staging, library choice) |
@@ -133,7 +133,7 @@ LOG_LEVEL=INFO
 ### For developers (source checkout)
 Prerequisites: **Python 3.12 or higher**, git, and optionally FFmpeg on the `PATH`.
 ```powershell
-git clone https://github.com/example-user/musicmatch.git
+git clone https://github.com/icarosaggioro/musicmatch.git
 cd musicmatch
 python -m venv .ve
 .\.ve\Scripts\Activate.ps1
@@ -317,5 +317,5 @@ All architectural decisions and research references are persisted and versioned 
 ## 📄 License
 
 This project is licensed under the terms of the **MIT License** — see the [LICENSE](LICENSE) file for details.  
-Copyright (c) 2026 MusicMatch Developer.
+Copyright (c) 2026 Ícaro Saggioro.
 
