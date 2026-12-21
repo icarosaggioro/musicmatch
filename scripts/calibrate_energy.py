@@ -35,8 +35,10 @@ def main(argv=None) -> int:
     for index in result.surprises:
         t = library.tracks[index]
         tempo = "no tempo" if t.bpm is None else f"{t.bpm:g} BPM"
+        density = "no onset density" if t.density is None else f"{t.density:g} onsets/s"
+        brightness = "no brightness" if t.brightness is None else f"{t.brightness:.0f} Hz"
         print(f"    {t.title}: rated {ratings[index]:g}, the score is {library.energy.score[index] * 100:.0f} of 100 "
-              f"({t.lufs:g} LUFS, {tempo}, {t.density:g} onsets/s, {t.brightness:.0f} Hz)")
+              f"({t.lufs:g} LUFS, {tempo}, {density}, {brightness})")
     if result.worth_changing:
         print("\nThe suggested weights fit clearly better: copy them into WEIGHTS in src/musicmatch/curator/energy.py.")
     else:

@@ -114,3 +114,16 @@ def test_the_script_prints_the_verdict(library, tmp_path, capsys):
     other = write_csv(tmp_path / "other.csv", library, ratings_by(library, library.energy.ranks["brightness"], 0.05))
     assert script.main([str(other)]) == 0 and "copy them into WEIGHTS" in capsys.readouterr().out
     assert script.main([str(tmp_path / "nothing.csv")]) == 1
+
+
+def test_the_script_names_measurements_missing_from_the_csv(library, tmp_path, capsys):
+    """Empty density and brightness cells are accepted by read_ratings, so the report must print them too."""
+    spec = importlib.util.spec_from_file_location("calibrate_energy", ROOT / "scripts" / "calibrate_energy.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    path = write_csv(tmp_path / "r.csv", library, ratings_by(library, library.energy.score, noise=0.1))
+    header, *rows = path.read_text(encoding="utf-8").splitlines()
+    blank = [",".join("" if i in (3, 4) else cell for i, cell in enumerate(row.split(","))) for row in rows]
+    path.write_text("\n".join([header, *blank]) + "\n", encoding="utf-8")
+    assert script.main([str(path)]) == 0
+    assert "no onset density, no brightness" in capsys.readouterr().out
