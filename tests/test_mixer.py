@@ -6,6 +6,7 @@ gaps, clipping, beat alignment, and that everything outside a transition is the 
 
 import shutil
 import subprocess
+import threading
 import time
 from unittest.mock import MagicMock
 
@@ -576,3 +577,35 @@ def test_a_catalog_from_before_the_mixer_gains_the_mode_switched_off(tmp_path):
     store.save_session(None, 0.0, 0.0, False, volume=55, mix=True)
     assert store.load_session().mix is True
     store.close()
+
+
+
+def test_a_next_track_that_ends_before_the_player_catches_up_still_moves_the_queue_on(tracks, tmp_path):
+    """The next track may end (or fail) between taking over the device and the player making it the current one.
+    Its end must not be lost as stale: the queue goes on (OCR on #69)."""
+    output = FakeOutput(speed=1.0)
+    player = PlayerService(decoder=wav_decoder(), output=output, volume=100, tick_seconds=0.02)
+    events = []
+    player.add_listener(events.append)
+    player.set_mix(True)
+    path = write_wav(tmp_path / "short.wav", 0.5 * np.sin(2 * np.pi * 440 * np.arange(SR) / SR))
+    for track in (tracks("a", seconds=80), make_track(path, "b", 1.0), tracks("c")):
+        player.queue_add_last(track)
+    gate = threading.Event()
+    player.play_queue()
+    try:
+        assert wait_for(lambda: successor_of(player) == "b", timeout=20)
+        first, second = player._session, player._session.successor
+        player._tick_seconds = 3600.0  # no tick catches up with the handover in between
+        time.sleep(0.2)
+        reported = threading.Event()
+        first_end, second_end = first._on_end, second._on_end
+        first._on_end = lambda session: (gate.wait(20), first_end(session))
+        second._on_end = lambda session: (second_end(session), reported.set())
+        output.speed = 50.0
+        assert reported.wait(20)  # b ended, and said so, before the end of a was handled
+        gate.set()
+        assert wait_for(lambda: [t for t, _ in started(events)] == ["a", "b", "c"], timeout=10)
+    finally:
+        gate.set()
+        player.shutdown()

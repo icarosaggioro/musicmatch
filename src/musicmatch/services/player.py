@@ -404,7 +404,10 @@ class _Session:
             self._ended = True
             threading.Thread(target=self._on_end, args=(self,), name="musicmatch-player-advance", daemon=True).start()
         if successor is not None and filled < frames:
-            out[filled:] = successor.pull(frames - filled)  # the same block goes on with the next track
+            try:
+                out[filled:] = successor.pull(frames - filled)  # the same block goes on with the next track
+            except Exception as exc:  # the device thread must never see an exception
+                successor.error = f"{type(exc).__name__}: {exc}"
         return out
 
     def fade_out(self, timeout: float = 0.25) -> None:
@@ -1355,13 +1358,18 @@ class PlayerService:
     def _on_session_end(self, session: _Session) -> None:
         """Runs on a helper thread when a track drained (end of file or decode error) or handed over to the next."""
         with self._lock:
+            events: List[PlayerEvent] = []
+            if self._session is not None and self._session.handed_over is session:
+                # It took over the device and ended before the player caught up with that: make it the current
+                # track first, so that its end is handled below instead of being taken for a stale one.
+                events = self._settle()
             if session is not self._session:
                 return  # stale: the user already stopped/skipped/paused this track
             if session.handed_over is not None:
-                events = self._settle()
+                events.extend(self._settle())
                 self._prepare_mix()
             else:
-                events = self._finish(session)
+                events.extend(self._finish(session))
             events.extend(self._persist_session())
         self._emit(events)
 
