@@ -299,7 +299,7 @@ def test_command_interface_contract():
     """Verify that all registered commands fulfill the standardized Command interface."""
     registry = CommandRegistry()
     commands = registry.get_all_commands()
-    assert len(commands) == 46
+    assert len(commands) == 50
 
     for cmd in commands:
         # Canonical name
@@ -335,6 +335,8 @@ def test_commands_alphabetical_order():
         "/analyze",
         "/audit",
         "/clear",
+        "/curate",
+        "/define",
         "/delete",
         "/download",
         "/exit",
@@ -364,6 +366,7 @@ def test_commands_alphabetical_order():
         "/queue-add-last",
         "/queue-clear",
         "/queue-consume",
+        "/queue-mix",
         "/queue-play",
         "/queue-remove",
         "/queue-repeat",
@@ -378,6 +381,7 @@ def test_commands_alphabetical_order():
         "/stop",
         "/unindex",
         "/volume",
+        "/why",
     ]
 
 

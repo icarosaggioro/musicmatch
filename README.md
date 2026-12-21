@@ -4,7 +4,7 @@
 > A hands-on, educational engineering laboratory exploring Digital Signal Processing (DSP), music curation and Modern Systems Architecture.
 
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
-[![CI](https://github.com/icarosaggioro/musicmatch/actions/workflows/ci.yml/badge.svg)](https://github.com/icarosaggioro/musicmatch/actions/workflows/ci.yml)
+[![CI](https://github.com/example-user/musicmatch/actions/workflows/ci.yml/badge.svg)](https://github.com/example-user/musicmatch/actions/workflows/ci.yml)
 [![Architecture](https://img.shields.io/badge/architecture-Harness%20%7C%20Pydantic%20V2-orange.svg)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -19,7 +19,7 @@
 The overarching goal is to deliver an application running **100% locally on Windows**, engineered to index, audit, curate, and search massive audio collections (10,000 to 100,000+ tracks) with instant search and complete user privacy, without needing internet.
 
 ### Direction
-The next feature is the **Mood Curator** ([ROADMAP Front 4](docs/ROADMAP.md), [ADR 0023](docs/adr/0023-offline-rules-based-mood-curator-instead-of-llm-curation.md)): you describe a mood and its shape in a small request language, for example `calm, 90-110 bpm, build to energetic over 40 min`, and MusicMatch builds the set from your library using its own acoustic analysis and your listening history. It runs offline and uses no AI model. A **Mixer** with beat-matched transitions comes after it.
+The **Mood Curator** ([ADR 0023](docs/adr/0023-offline-rules-based-mood-curator-instead-of-llm-curation.md), [ADR 0024](docs/adr/0024-mood-curator-definitions-outcomes-energy-search-and-memory.md)) builds a set from your library: you describe a mood and its shape in a small request language, for example `calm, 90-110 bpm, build to energetic over 40 min`, and it picks and orders the tracks using MusicMatch's own acoustic analysis and your listening history. It runs offline and uses no AI model; see [Curating a set](#curating-a-set). The **Mixer** ([ADR 0025](docs/adr/0025-mixer-beat-matched-transitions-prepared-ahead-of-time.md)) plays it like a DJ, with no silence between songs and the beats aligned; see [Mixing](#mixing).
 
 Two older features are **legacy and optional**: the Gemini natural-language agent (needs an API key and internet) and the web downloader (`/download`, needs internet). They still work when those are available, but no planned work builds on them.
 
@@ -79,7 +79,7 @@ The project follows a didactic, incremental **Walking Skeleton** strategy: estab
 ### Install on Windows (one command)
 Works on 64-bit Windows 10 and 11, on a normal user account (no administrator rights, no Python needed beforehand). Open **PowerShell** (Start menu → type `PowerShell`) and paste:
 ```powershell
-powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/icarosaggioro/musicmatch/main/scripts/install.ps1 | iex"
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/example-user/musicmatch/main/scripts/install.ps1 | iex"
 ```
 The installer ([`scripts/install.ps1`](scripts/install.ps1)) takes a few minutes the first time. It:
 1. installs [uv](https://docs.astral.sh/uv/), the Python package manager, if it is missing;
@@ -99,9 +99,9 @@ Your music files are never touched. uv and its Python stay installed for other t
 
 **Installing a branch or tag** (for testing before a merge):
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/icarosaggioro/musicmatch/main/scripts/install.ps1))) -Ref feat/32-windows-install
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/example-user/musicmatch/main/scripts/install.ps1))) -Ref feat/32-windows-install
 ```
-This installer is an interim solution ([ADR 0022](docs/adr/0022-per-user-data-folder-and-interim-windows-install-script.md)); a full setup wizard is planned in [issue #33](https://github.com/icarosaggioro/musicmatch/issues/33).
+This installer is an interim solution ([ADR 0022](docs/adr/0022-per-user-data-folder-and-interim-windows-install-script.md)); a full setup wizard is planned in [issue #33](https://github.com/example-user/musicmatch/issues/33).
 
 ### Where your data lives
 | Copy of MusicMatch | Settings (`.env`) and data (catalog, logs, staging, library choice) |
@@ -133,7 +133,7 @@ LOG_LEVEL=INFO
 ### For developers (source checkout)
 Prerequisites: **Python 3.12 or higher**, git, and optionally FFmpeg on the `PATH`.
 ```powershell
-git clone https://github.com/icarosaggioro/musicmatch.git
+git clone https://github.com/example-user/musicmatch.git
 cd musicmatch
 python -m venv .ve
 .\.ve\Scripts\Activate.ps1
@@ -165,20 +165,68 @@ MusicMatch features fast administrative commands prefixed with `/` that execute 
 | `/list [n]` | Lists tracks from the library with 20 items/page and interactive cancellation. |
 | `/search <query>` | Performs instantaneous full-text search across the library using SQLite FTS5. |
 | `/scan <path>` | Triggers the audio scanner directly (e.g., `/scan C:/Music`). Metadata only — fast and idempotent. |
-| `/analyze [path] [--force] [--limit N] [--workers N]` | Measures loudness (LUFS/LRA), BPM, musical key (Camelot) and the acoustic fingerprint of pending tracks; incremental and resumable (`Ctrl+C` keeps finished work). `/analyze status` and `/analyze show <id>` inspect results. |
+| `/analyze [path] [--force] [--limit N] [--workers N]` | Measures loudness (LUFS/LRA), BPM, musical key (Camelot) and the acoustic fingerprint of pending tracks; incremental and resumable (`Ctrl+C` keeps finished work). `/analyze status` and `/analyze show <id>` inspect results, including the energy of a track. |
 | `/play [id \| search]` | Plays a track now, by ID or by searching title, artist and album (several matches are listed to choose from). `/play` alone continues a paused track, even after restarting MusicMatch, or plays the queue. IDs can be shortened to a unique prefix, e.g. `/play 3fa2b9`; `/list` and `/search` show them. |
 | `/pause` · `/resume` · `/stop` · `/next` · `/volume [0-100]` | `/pause` keeps the exact position, also across restarts (run it again or `/play` to continue); `/stop` returns to the first track of the queue; `/next` skips; volume uses a cubic taper and shows the current value without an argument. |
 | `/queue` · `/queue-play` · `/queue-add <id>` · `/queue-add-last <id>` · `/queue-remove <id \| #pos>` · `/queue-clear` | Persistent play queue: show it (▶ current, ✓ already played), play it, add a track to play next, append to the end, remove every copy of a track or one entry by position, clear. Played tracks stay in the queue until you remove them, and the same track may be queued several times. Unavailable files are flagged and skipped with a notice. Every start prints a one-line queue status. Every queue command is named `/queue-<action>` (`/play queue` still works as the former spelling of `/queue-play`). |
 | `/queue-repeat [on\|off]` · `/queue-consume [on\|off]` | Queue modes (ADR 0017), kept across restarts; no argument toggles. Repeat plays the whole queue again after the last track. Consume removes each track from the queue once it has been played (same rule as the play counter: 60 s heard, or the whole track) and playback moves on; tracks skipped early, stopped or unavailable stay. The two modes exclude each other. |
+| `/queue-mix [on\|off]` | Mix mode (ADR 0025), kept across restarts; no argument toggles. Each track flows into the next without a gap, with the beats aligned when both tracks allow it. See [Mixing](#mixing). |
 | `/queue-shuffle` · `/queue-sort <title\|genre\|artist\|album>` | Reorder the whole queue, also during playback: shuffle (the current track goes to the top and everything else follows), or sort by track name, genre then track name, artist then track name, or album then track number (the current track keeps playing at its new position). `/queue` always shows the real play order. |
 | `/playlist [name]` · `/playlist-save <name>` · `/playlist-load <name> [--append]` · `/playlist-rename <name> <new name>` | Saved playlists (ADR 0018): list them or show one; save the play queue as a playlist; fill the queue with a playlist (replaces the queue after asking, or `--append`s to it); rename. Names ignore case and accents and can be shortened to a unique prefix. |
 | `/playlist-remove <name> <id \| #pos>` | Take tracks out of a playlist: `<id>` removes every occurrence of the track, `#<position>` only the entry at that position (as numbered by `/playlist <name>`). The tracks stay in the library. |
 | `/playlist-delete <name>` · `/playlist-delete-with-tracks <name>` | Delete a playlist and keep its tracks, or delete it and move its tracks' files to the Recycle Bin (unindexing them) behind the same count-verification gate as `/delete`. |
 | `/playlist-import <file.m3u\|.m3u8> [name]` · `/playlist-export <name> [file \| folder] [--relative]` | Exchange playlists with other players as M3U/M3U8. Import matches entries by path, or by artist/title/duration for playlists from another machine, and tells you which folders to `/scan` for the rest. Export writes UTF-8 `.m3u8` to `<library>/Playlists` by default, with absolute or relative paths. |
+| `/curate <request> [--append]` · `/define [word] [= constraints]` · `/why <id \| search>` | Mood Curator (ADR 0024): build a set from a request and put it in the play queue (asks before replacing one with tracks); save words of your own for requests; explain why a track is, or is not, in the last set. See [Curating a set](#curating-a-set). |
 | `/issue [id \| --dismissed \| --all]` · `/issue-dismiss <id... \| --all>` · `/issue-delete <id... \| --dismissed \| --all>` | Issue register (ADR 0019): problems found with your files and environment (corrupt, empty or unreadable files, names that break on Windows, missing tracks, empty playlists, no audio device…) are kept in the database, one per problem, and announced with a single summary line. List them, inspect one, dismiss (stop being told; stays silenced) or delete (forgotten; comes back if it happens again). |
 | `/audit duplicates [--tags \| --exact \| --fuzzy]` | Finds duplicates: by default, the same recording (across encodes and bitrates) for analysed tracks and tags for the others; `--tags` forces tags, `--exact` identical audio and `--fuzzy` similar audio only. Recommends the highest-fidelity copy. |
 | `/clear` | Clears the terminal screen. |
 | `/exit` | Exits the application (*ergonomic aliases*: `sair`, `exit`, `quit`, `q`). |
+
+#### Curating a set
+```text
+MusicMatch > /curate calm, 90-110 bpm, build to energetic over 40 min
+```
+The set goes to the play queue: `/queue-play` plays it, `/playlist-save <name>` keeps it, `/why <id>` explains a choice. Tracks need a current analysis, so run `/analyze` first (also once after upgrading from 0.3.3 or earlier, which did not measure everything the curator needs).
+
+| You can ask for | Examples |
+| :--- | :--- |
+| Energy, relative to your own library | `calm` (15), `relaxed` (30), `medium` (50), `upbeat` (70), `energetic` (85), `intense` (95), or `energy 40` |
+| Its shape | `build to energetic`, `fall to calm`, `wind down to relaxed`, `calm then upbeat then calm` |
+| Tempo | `90-110 bpm`, `100 bpm` (95 to 105), `under 100 bpm`, `over 120 bpm` |
+| Duration (60 min if you don't say; 10 min to 6 h) | `over 40 min`, `1h30`, `2 hours` |
+| Any key (neighbouring tracks have compatible keys otherwise) | `any key` |
+| Another set for the same request | `variation 2` |
+
+Your own words: `/define foco = relaxed, 90-110 bpm`, then `/curate foco, 2 hours`. `/define` lists them and `/define foco =` removes one. When your library cannot satisfy a request, MusicMatch says which part to loosen and suggests what to type.
+
+The curator learns from what you finish and skip, and lets tracks you heard in the last week rest. To check its idea of energy against your own ears, rate 40 of your tracks (about 15 minutes) and compare:
+```bash
+python scripts/rate_energy.py energy-ratings.csv       # plays 20 s of each; the CSV has no titles, paths or IDs
+python scripts/calibrate_energy.py energy-ratings.csv  # suggests other weights if they fit you clearly better
+```
+
+#### Mixing
+```text
+MusicMatch > /queue-mix on
+MusicMatch > /queue-play
+```
+Each track of the queue flows into the next one, whether the queue is a curated set, a playlist or your own choice:
+- **Both have a steady beat and their tempos are within 10%:** the beats of both songs fall together for 16 beats while the tempo glides from one to the other. The pitch does not change.
+- **Their keys clash:** the same, but for one bar only.
+- **No steady beat, or tempos too far apart:** a short crossfade.
+
+Silences at the start and end of files are left out, so a mixed set is a little shorter than the sum of its tracks. There is nothing to measure first: the transition is prepared while the current track plays. `/next` and `/play <id>` still switch at once. Leave the mode off for albums that already flow from track to track.
+
+#### Known limits
+- **Judged on synthetic music.** The Mixer, the doubtful tempos and the speed of `/curate` were measured on generated songs and libraries, not on a real collection. The Mixer has not been tried on Windows yet.
+- **Calm music is the weak end of the energy score.** It agrees with the owner's ears 0.52 (1 would be perfect): a "calm" set may contain a track that does not feel calm.
+- **Some tempos are read at half or double speed.** Most are recognised and avoided, not all. A BPM tag in the file always wins.
+- **The Mixer assumes four beats to a bar.** In a waltz the beats meet but the bars do not. Swing, live and free-tempo recordings often get a crossfade instead.
+- **It does not recognise voices or phrases**, so two singers may overlap for up to four bars, and it does not even out the loudness of the tracks.
+- **A mixed set is shorter than you asked for**, by up to about 10 s per transition: `/curate` counts whole tracks.
+- **A short gap remains** when the next file cannot be played, and at the first change of tracks if you turn the mode on while a mono file plays.
+
+The reasons and the numbers are in [ADR 0024](docs/adr/0024-mood-curator-definitions-outcomes-energy-search-and-memory.md) and [ADR 0025](docs/adr/0025-mixer-beat-matched-transitions-prepared-ahead-of-time.md).
 
 ### B. Interacting with the Intelligent ReAct Agent (legacy, optional)
 Needs a Gemini API key and internet; see [Direction](#direction).
@@ -208,7 +256,7 @@ Any user input that does not start with `/` is automatically routed to the AI Ag
 
 ## 🧪 Automated Testing & Coverage
 
-The automated test suite covers the agent ReAct loop with deterministic mocks (zero API token cost), Pydantic runtime validations, harness routing, interactive `/list` pagination with cancellation, SQLite FTS5 triggers and search ranking, library services, web ingestion and promotion, library maintenance safeguards, and UI rendering. Current results are shown by the CI badge above.
+The automated test suite covers the agent ReAct loop with deterministic mocks (zero API token cost), Pydantic runtime validations, harness routing, interactive `/list` pagination with cancellation, SQLite FTS5 triggers and search ranking, library services, web ingestion and promotion, library maintenance safeguards, the Mood Curator (every set is judged by an independent checker), the Mixer (measured in the audio the player sends to the device), and UI rendering. Current results are shown by the CI badge above.
 
 ```bash
 # Run every quality gate (syntax, dependency health, test suite), exactly as CI does
@@ -233,7 +281,6 @@ pytest --cov=musicmatch --cov-report=term-missing
 
 All architectural decisions and research references are persisted and versioned in the repository:
 - [CONTEXT.md](CONTEXT.md): Ubiquitous Language dictionary defining strict domain terminology and terms to avoid.
-- [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md): System guidelines, engineering personas, and architectural roadmap.
 - [docs/RESEARCH_INDEX.md](docs/RESEARCH_INDEX.md): Research map covering MPEG-1/2 Layer III specs, disk I/O strategies, SQLite FTS5/vector indexing, and agent framework comparisons.
 - [docs/ROADMAP.md](docs/ROADMAP.md): Functional roadmap with the status of each feature front and links to its issues.
 - [CHANGELOG.md](CHANGELOG.md): Release history.
@@ -261,12 +308,14 @@ All architectural decisions and research references are persisted and versioned 
   - [ADR 0020](docs/adr/0020-issue-auto-resolution-and-remedies.md): Issue Auto-Resolution and Remedies (proposed).
   - [ADR 0021](docs/adr/0021-test-isolation-session-sandbox-and-filesystem-guard.md): Test Isolation: Session Sandbox, Side-Effect-Free Imports, and a Filesystem Guard.
   - [ADR 0022](docs/adr/0022-per-user-data-folder-and-interim-windows-install-script.md): Per-User Data Folder and an Interim Windows Install Script (proposed, interim).
-  - [ADR 0023](docs/adr/0023-offline-rules-based-mood-curator-instead-of-llm-curation.md): An Offline, Rules-Based Mood Curator Instead of LLM Curation (proposed).
+  - [ADR 0023](docs/adr/0023-offline-rules-based-mood-curator-instead-of-llm-curation.md): An Offline, Rules-Based Mood Curator Instead of LLM Curation.
+  - [ADR 0024](docs/adr/0024-mood-curator-definitions-outcomes-energy-search-and-memory.md): Mood Curator Definitions: Play Outcomes, Energy Score, Request Language, Search and Memory.
+  - [ADR 0025](docs/adr/0025-mixer-beat-matched-transitions-prepared-ahead-of-time.md): Mixer: Beat-Matched Transitions Prepared Ahead of Time.
 
 ---
 
 ## 📄 License
 
 This project is licensed under the terms of the **MIT License** — see the [LICENSE](LICENSE) file for details.  
-Copyright (c) 2026 Ícaro Saggioro.
+Copyright (c) 2026 MusicMatch Developer.
 

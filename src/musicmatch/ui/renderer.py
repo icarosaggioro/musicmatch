@@ -199,7 +199,7 @@ class ConsoleUI:
             # Consumed (consume mode): the entry simply disappears from /queue, as the user asked.
             return
         if kind == "TRACK_STARTED":
-            line = f"▶️   Tocando agora: {label}"
+            line = f"▶️   Tocando agora: {label}" + (f"  🎚️  {event.message}" if event.message else "")
         elif kind == "TRACK_MISSING":
             # One line: the path and what to do are in the issue (ADR 0019).
             line = f"⚠️   Faixa indisponível: {label} ({short}) — arquivo não encontrado (veja /issue)."
@@ -225,6 +225,8 @@ class ConsoleUI:
             line = f"🔀  {event.message} Veja a nova ordem com /queue."
         elif kind in ("QUEUE_REPEATED", "REPEAT_CHANGED"):
             line = f"🔁  {event.message}"
+        elif kind == "MIX_CHANGED":
+            line = f"🎚️  {event.message}"
         elif kind == "CONSUME_CHANGED":
             line = f"🧹  {event.message}"
         elif kind == "QUEUE_LOADED":
@@ -270,11 +272,14 @@ class ConsoleUI:
                 print("  🔁 Repetir fila: ligado (/queue-repeat off para desligar).")
             if getattr(status, "consume", False):
                 print("  🧹 Remover faixas tocadas: ligado (/queue-consume off para desligar).")
+            if getattr(status, "mix", False):
+                print("  🎚️  Mixagem: ligada (/queue-mix off para desligar).")
         else:
             current = getattr(status, "current_index", None)
             upcoming = getattr(status, "next_index", 0)
             modes = "  ·  🔁 repetir: ligado" if getattr(status, "repeat", False) else ""
             modes += "  ·  🧹 remover tocadas: ligado" if getattr(status, "consume", False) else ""
+            modes += "  ·  🎚️  mixagem: ligada" if getattr(status, "mix", False) else ""
             print(f"  Fila ({len(status.queue)} faixa(s)){modes} — ▶ atual · ✓ já tocada nesta passagem:")
             for i, track in enumerate(status.queue):
                 if i == current:
@@ -287,7 +292,7 @@ class ConsoleUI:
                 print(f"  {marker} {i + 1:>3}. {self._track_label(track)}  ({self.short_id(track.id)}){self._plays_label(track)}{warning}")
             print("  Remover uma entrada: /queue-remove #<posição> · todas as cópias: /queue-remove <id> · tudo: /queue-clear")
             print("  Ordem: /queue-shuffle · /queue-sort <title|genre|artist|album>"
-                  " · Modos: /queue-repeat [on|off] · /queue-consume [on|off]")
+                  " · Modos: /queue-repeat [on|off] · /queue-consume [on|off] · /queue-mix [on|off]")
         print("=" * 72 + "\n")
 
     # ------------------------------------------------------------------
@@ -562,6 +567,9 @@ class ConsoleUI:
             print(f"  Afinação           : {fmt(f.tuning_cents, ' cents')} em relação a A=440 Hz")
         else:
             print("  Tonalidade         : —")
+        print(f"  Densidade rítmica  : {fmt(f.onset_density, ' ataques/s')}")
+        print(f"  Brilho             : {fmt(f.brightness_hz, ' Hz', 0)}")
+        print(f"  Início e fim       : {fmt(f.start_lufs, ' LUFS')} · {fmt(f.end_lufs, ' LUFS')}")
         print(f"  Duração decodificada: {self._format_clock(f.duration_seconds)} · {f.channels} canal(is) · {f.decoder}")
         fingerprint = f"{f.fingerprint_algorithm} · {f.fingerprint_frames} quadros" if f.fingerprint_hash else "— (silêncio ou curta demais)"
         print(f"  Fingerprint        : {fingerprint}")
@@ -577,6 +585,129 @@ class ConsoleUI:
         step = len(values) / width if len(values) > width else 1.0
         picked = [max(values[int(i * step): max(int(i * step) + 1, int((i + 1) * step))]) for i in range(min(width, len(values)))]
         return "".join(blocks[min(8, int(round(v * 8)))] for v in picked)
+
+    # ------------------------------------------------------------------
+    # Mood Curator (ADR 0024)
+    # ------------------------------------------------------------------
+
+    def render_request_error(self, text: str, error: Any) -> None:
+        """A request that was not understood, with a marker under the part the message is about."""
+        print(f"\n  {text}")
+        print("  " + " " * error.start + "^" * (error.end - error.start))
+        self.render_error(error.message)
+
+    @staticmethod
+    def _request_summary(request: Any) -> str:
+        parts = []
+        if request.arc:
+            parts.append("energia " + " → ".join(f"{level * 100:.0f}" for level in request.arc))
+        if request.has_tempo:
+            low, high = request.min_bpm, request.max_bpm
+            parts.append(f"até {high:g} BPM" if low is None else f"a partir de {low:g} BPM" if high is None else f"{low:g}-{high:g} BPM")
+        parts.append(f"{request.minutes:g} min")
+        parts.append("tonalidades compatíveis" if request.harmonic else "qualquer tonalidade")
+        if request.variation:
+            parts.append(f"variação {request.variation}")
+        return " · ".join(parts)
+
+    @staticmethod
+    def _pick_tempo(pick: Any) -> str:
+        if pick.bpm is None:
+            return "— BPM"
+        doubt = "/".join(f"{bpm:.0f}" for bpm in pick.alternative_bpm) if pick.tempo_fit == "DOUBTFUL" else ""
+        return f"{pick.bpm:.0f} BPM" + (f" (ou {doubt}?)" if doubt else "")
+
+    def render_curated_set(self, result: Any) -> None:
+        """The set in playing order, with its energy curve and the checker's measurements."""
+        report = result.report
+        print("\n" + "=" * 72)
+        print(f"🎚️  SET: {result.request.text}")
+        print(f"    Entendi: {self._request_summary(result.request)}")
+        print("=" * 72)
+        elapsed = 0.0
+        for number, pick in enumerate(result.picks, start=1):
+            track = pick.track
+            bar = "█" * int(round(pick.energy * 10))
+            clash = "" if pick.harmonic is not False or not result.request.harmonic else " ≠"
+            print(f"  {number:>2}. {self._format_clock(elapsed)}  {bar:<10} {pick.energy * 100:>3.0f}  {track.artist} - {track.title}")
+            print(f"             {self._pick_tempo(pick)} · {pick.camelot or '—'}{clash} · {self._format_clock(pick.seconds)} · {self.short_id(track.id)}")
+            elapsed += pick.seconds
+        print("-" * 72)
+        summary = [f"{report.tracks} faixas", f"{report.minutes:.1f} min"]
+        if report.mean_energy_error is not None:
+            summary.append(f"distância média do arco de energia: {report.mean_energy_error * 100:.0f} (máx. {report.max_energy_error * 100:.0f})")
+        if report.harmonic_share is not None:
+            summary.append(f"{report.harmonic_share:.0%} das passagens com tonalidades compatíveis")
+        print("  " + " · ".join(summary))
+        if report.doubtful_tempos:
+            print(f"  ⚠️  {report.doubtful_tempos} faixa(s) com andamento duvidoso: não havia faixas certas suficientes.")
+        print("=" * 72 + "\n")
+
+    def render_no_set(self, result: Any) -> None:
+        """Why the library cannot satisfy the request, and what to ask for instead."""
+        print("\n" + "=" * 72)
+        print(f"🎚️  Nenhum set atende ao pedido: {result.request.text}")
+        print(f"    Entendi: {self._request_summary(result.request)}")
+        print("=" * 72)
+        for item in result.loosen:
+            print(f"  • {item.message}")
+            if item.suggestion:
+                print(f"    Experimente: {item.suggestion}")
+        print("=" * 72 + "\n")
+
+    def render_pick_explanation(self, curated: Any, position: int) -> None:
+        """'/why': the facts behind one track of the last set."""
+        pick, previous = curated.picks[position - 1], curated.picks[position - 2] if position > 1 else None
+        track = pick.track
+        print("\n" + "=" * 72)
+        print(f"🔎 {track.artist} - {track.title}")
+        print(f"   Posição {position} de {len(curated.picks)} no set: {curated.request.text}")
+        print("=" * 72)
+        if pick.target_energy is None:
+            print(f"  Energia     : {pick.energy * 100:.0f} (o pedido aceita qualquer uma)")
+        else:
+            print(f"  Energia     : {pick.energy * 100:.0f}; o arco pedia {pick.target_energy * 100:.0f} neste ponto")
+        labels = {"loudness": "volume", "density": "densidade rítmica", "tempo": "andamento", "brightness": "brilho",
+                  "steadiness": "constância", "fullness": "preenchimento"}
+        ranks = sorted(pick.energy_ranks.items(), key=lambda item: -item[1])
+        print("                " + " · ".join(f"{labels.get(name, name)} {rank * 100:.0f}" for name, rank in ranks))
+        if pick.tempo_fit == "DOUBTFUL":
+            print(f"  Andamento   : {self._pick_tempo(pick)}, usada porque faltavam faixas com andamento certo")
+        elif pick.tempo_fit == "SURE":
+            print(f"  Andamento   : {self._pick_tempo(pick)}, dentro do pedido")
+        else:
+            print(f"  Andamento   : {self._pick_tempo(pick)} (o pedido aceita qualquer um)")
+        key = pick.camelot or "desconhecida"
+        if previous is not None:
+            verdict = "combina" if pick.harmonic else "não combina"
+            key += f", {verdict} com {previous.camelot or 'a desconhecida'} da faixa anterior"
+        print(f"  Tonalidade  : {key}")
+        if pick.affinity > 0.05:
+            liking = "conta a favor: você costuma ouvi-la"
+        elif pick.affinity < -0.05:
+            liking = "conta contra: ela costuma ser pulada, mas encaixava melhor que as outras"
+        else:
+            liking = "neutro"
+        heard = "" if pick.days_since_heard is None else f" · ouvida há {pick.days_since_heard:.0f} dia(s) quando o set foi feito"
+        print(f"  Histórico   : {liking}{heard}")
+        print("=" * 72 + "\n")
+
+    def render_not_picked(self, track: Any, curated: Any, reasons: List[str]) -> None:
+        print("\n" + "=" * 72)
+        print(f"🔎 {track.artist} - {track.title} não está no último set ({curated.request.text}):")
+        for reason in reasons:
+            print(f"  • {reason}")
+        print("=" * 72 + "\n")
+
+    def render_mood_definitions(self, definitions: List[Any]) -> None:
+        print("\n" + "=" * 72)
+        print("📖 SUAS PALAVRAS PARA /curate:")
+        print("=" * 72)
+        for definition in definitions:
+            print(f"  {definition.word} = {definition.constraints}")
+        if not definitions:
+            print("  Nenhuma ainda. Exemplo: /define foco = relaxed, 90-110 bpm")
+        print("=" * 72 + "\n")
 
     # ------------------------------------------------------------------
     # Library audit (ADR 0013 / ADR 0014)
@@ -634,7 +765,7 @@ class ConsoleUI:
             return "q"
 
     def render_saved_playback(self, queue_size: int, last_track: Any, position_seconds: float,
-                              repeat: bool = False, consume: bool = False) -> None:
+                              repeat: bool = False, consume: bool = False, mix: bool = False) -> None:
         """One-line startup notice with the saved queue (ADR 0016) and its modes (ADR 0017)."""
         if not queue_size and last_track is None:
             return
@@ -645,6 +776,8 @@ class ConsoleUI:
             line += " · 🔁 Repetir fila"
         if consume:
             line += " · 🧹 Remover tocadas"
+        if mix:
+            line += " · 🎚️  Mixagem"
         print(line + "\n")
 
     def render_goodbye(self) -> None:

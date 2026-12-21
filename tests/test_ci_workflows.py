@@ -12,6 +12,10 @@ import pytest
 WORKFLOWS_DIR = Path(__file__).resolve().parent.parent / ".github" / "workflows"
 EXPECTED_TIMEOUTS = {"ci.yml": 15, "ci-codereview.yml": 20}
 
+pytestmark = pytest.mark.skipif(
+    not WORKFLOWS_DIR.is_dir(), reason="CI workflows not shipped in this source export"
+)
+
 
 def _job_blocks(workflow: str) -> dict[str, str]:
     """Split the `jobs:` section into {job_id: job body} using indentation."""

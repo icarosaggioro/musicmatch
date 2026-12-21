@@ -41,6 +41,8 @@ The queue is an ordered list of entries, and duplicates are allowed. **Playing n
 - Decoders seek to the saved position: FFmpeg input seek `-ss`, miniaudio `seek_frame`, and `wave.setpos`, all verified sample-accurate.
 
 ### 3. Persistence model
+> *Amended by [ADR 0024](0024-mood-curator-definitions-outcomes-energy-search-and-memory.md)*: `play_history` now has one row per play-through, counted or not, with its `outcome` (finished, skipped, stopped), and `player_session` gained `history_id`. Play counters are unchanged.
+
 A single `apply_schema()` shared by every connection creates and migrates:
 
 | Table | Content | Lifecycle |

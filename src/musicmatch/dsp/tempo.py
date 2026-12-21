@@ -13,7 +13,8 @@ Pipeline:
 
 Known limitation: like every autocorrelation tempo estimator (librosa included), the
 metrical level is ambiguous for some material: a 150 or 174 BPM track whose kick marks
-every other beat may be reported at half tempo (75 / 87 BPM).
+every other beat may be reported at half tempo (75 / 87 BPM). Confidence does not reveal it (the
+wrong level is just as periodic); the number of onsets per beat does (domain.tempo, ADR 0024).
 
 Confidence is the normalized autocorrelation at the detected period (0 = no periodicity).
 Signals without impulsive onsets (drones, pads, vibrato) report no tempo at all.
@@ -34,6 +35,7 @@ _PRIOR_CENTER_BPM = 120.0
 _PRIOR_OCTAVES = 1.0
 _FRAME = 1024
 _HOP = 128
+ENVELOPE_RATE = FINGERPRINT_SAMPLE_RATE / _HOP  # onset-envelope frames per second
 _MIN_SECONDS = 8.0
 _FRAMES_PER_BATCH = 2048
 _REFINE_MULTIPLES = 16
@@ -69,7 +71,7 @@ def onset_envelope(samples: np.ndarray, sample_rate: int) -> np.ndarray:
             diff = np.maximum(0.0, np.diff(spec, axis=0)).sum(axis=1)
             flux[start + 1:start + 1 + diff.size] = diff
         previous = spec[-1:]
-    fps = FINGERPRINT_SAMPLE_RATE / _HOP
+    fps = ENVELOPE_RATE
     trend = uniform_filter1d(flux, size=max(1, int(fps)), mode="nearest")
     return np.maximum(0.0, flux - trend)
 
@@ -78,18 +80,22 @@ def _interp(acf: np.ndarray, lag: np.ndarray) -> np.ndarray:
     return np.interp(lag, np.arange(acf.size), acf, right=0.0)
 
 
+def is_impulsive(envelope: np.ndarray) -> bool:
+    """True when the onset envelope has real attacks, not just the ripple of a steady sound."""
+    centred = envelope - envelope.mean()
+    variance = float(np.mean(centred * centred))
+    return variance > 0 and float(np.mean(centred ** 4)) / (variance * variance) >= _MIN_ONSET_KURTOSIS
+
+
 def estimate_tempo(samples: np.ndarray, sample_rate: int) -> TempoEstimate:
     """Estimates the dominant tempo of a mono signal; bpm is None when no pulse is found."""
     if samples.size < _MIN_SECONDS * sample_rate:
         return TempoEstimate(bpm=None, confidence=0.0)
     env = onset_envelope(samples, sample_rate)
-    if env.size == 0 or not np.any(env > 0):
+    if env.size == 0 or not np.any(env > 0) or not is_impulsive(env):
         return TempoEstimate(bpm=None, confidence=0.0)
-    fps = FINGERPRINT_SAMPLE_RATE / _HOP
+    fps = ENVELOPE_RATE
     env = env - env.mean()
-    variance = float(np.mean(env * env))
-    if variance <= 0 or float(np.mean(env ** 4)) / (variance * variance) < _MIN_ONSET_KURTOSIS:
-        return TempoEstimate(bpm=None, confidence=0.0)
     size = 1 << int(np.ceil(np.log2(env.size * 2)))
     spectrum = np.fft.rfft(env, size)
     acf = np.fft.irfft(spectrum * np.conj(spectrum), size)[: env.size]

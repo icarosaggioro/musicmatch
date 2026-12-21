@@ -20,6 +20,7 @@ Play queue (every queue command is named '/queue-<action>'):
     /queue-clear            Empties the queue.
     /queue-repeat [on|off]  Repeats the whole queue (no argument: toggles).
     /queue-consume [on|off] Removes each track from the queue once played (no argument: toggles).
+    /queue-mix [on|off]     Plays the queue like a DJ: no gaps, beats aligned (no argument: toggles).
     /queue-shuffle          Shuffles the whole queue (the current track goes to the top).
     /queue-sort <key>       Sorts the whole queue by title, genre (then title), artist (then
                             title) or album (then track number); playback continues from the
@@ -397,6 +398,23 @@ class QueueConsumeCommand(_QueueSwitchCommand):
         return True
 
 
+class QueueMixCommand(_QueueSwitchCommand):
+    usage = "/queue-mix [on|off]  (sem argumento: alterna)"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "/queue-mix",
+            "Emenda as faixas da fila como um DJ, sem silêncio e com as batidas alinhadas: /queue-mix [on|off] (sem argumento: alterna)",
+        )
+
+    def execute(self, args: List[str], ctx: CommandContext) -> bool:
+        player = _player(ctx)
+        enabled = self._switch(args, player.mix, ctx)
+        if enabled is not None:
+            player.set_mix(enabled)  # confirmation arrives as a MIX_CHANGED event
+        return True
+
+
 def _check_reorderable(player, ctx: CommandContext) -> bool:
     """True when the queue has at least two entries; otherwise tells the user why nothing happens."""
     size = len(player.status().queue)
@@ -460,6 +478,7 @@ PLAYER_COMMANDS = [
     QueueClearCommand,
     QueueRepeatCommand,
     QueueConsumeCommand,
+    QueueMixCommand,
     QueueShuffleCommand,
     QueueSortCommand,
 ]
