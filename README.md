@@ -110,7 +110,7 @@ This installer is an interim solution ([ADR 0022](docs/adr/0022-per-user-data-fo
 | Source checkout (development) | `<repo>/.env` and `<repo>/data` |
 | Either, with `MUSICMATCH_HOME` set in the environment | that folder |
 
-`musicmatch --paths` prints the folders in use. Reinstalling or upgrading never touches them.
+`musicmatch --paths` prints the folders in use. Reinstalling or upgrading never touches them. `musicmatch --version` (or `/version` inside the app) shows which copy is installed: a build installed with `-Ref <branch or commit>` reports the same version number as the last release, and only its source tells them apart.
 
 **Moving an existing catalog** from a git clone (for example after `uv tool install --editable`) into an installed copy: close MusicMatch, install with the command above, then copy the clone's `data` folder contents and its `.env` into the per-user folder:
 ```powershell
@@ -176,6 +176,7 @@ MusicMatch features fast administrative commands prefixed with `/` that execute 
 | :--- | :--- |
 | `/help` | Displays the complete list of commands and usage instructions. |
 | `/status` | Shows the active Gemini model, total indexed tracks, and SQLite storage stats. |
+| `/version` | Shows the MusicMatch version, where this copy was installed from (the GitHub tag, branch or commit given to the installer, or a local checkout) and the Python it runs on. `musicmatch --version` prints the same without starting the app. |
 | `/list [n]` | Lists tracks from the library with 20 items/page and interactive cancellation. |
 | `/search <query>` | Performs instantaneous full-text search across the library using SQLite FTS5. |
 | `/scan <path>` | Triggers the audio scanner directly (e.g., `/scan C:/Music`). Metadata only — fast and idempotent. |

@@ -45,6 +45,7 @@ from musicmatch.commands.scan import ScanCommand
 from musicmatch.commands.search import SearchCommand
 from musicmatch.commands.staging import StagingCommand
 from musicmatch.commands.status import StatusCommand
+from musicmatch.commands.version import VersionCommand
 
 __all__ = [
     "AnalyzeCommand",
@@ -90,5 +91,6 @@ __all__ = [
     "StagingCommand",
     "StatusCommand",
     "StopCommand",
+    "VersionCommand",
     "VolumeCommand",
 ]
