@@ -299,7 +299,7 @@ def test_command_interface_contract():
     """Verify that all registered commands fulfill the standardized Command interface."""
     registry = CommandRegistry()
     commands = registry.get_all_commands()
-    assert len(commands) == 50
+    assert len(commands) == 51
 
     for cmd in commands:
         # Canonical name
@@ -380,6 +380,7 @@ def test_commands_alphabetical_order():
         "/status",
         "/stop",
         "/unindex",
+        "/version",
         "/volume",
         "/why",
     ]

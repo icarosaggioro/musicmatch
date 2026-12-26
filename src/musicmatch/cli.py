@@ -13,14 +13,15 @@ Ele passa a atuar como um 'Thin Bootstrap' (Inicializador Leve):
 3. Inicia o ciclo com 'harness.start()' e, ao sair, grava os Problemas pendentes.
 
 Before that, on a real first run (no key and no .env yet) it asks for the Gemini API key
-(issue #32); 'musicmatch --setup' asks again and 'musicmatch --paths' shows where the
-settings and data live (ADR 0022).
+(issue #32); 'musicmatch --setup' asks again, 'musicmatch --paths' shows where the
+settings and data live (ADR 0022) and 'musicmatch --version' which copy is installed (#73).
 """
 
 import argparse
 import sys
 from typing import Optional, Sequence
 
+from musicmatch.build_info import describe_build
 from musicmatch.config import APP_PATHS, settings
 from musicmatch.diagnostics.logging_setup import configure_logging, log_unexpected
 from musicmatch.harness import first_run
@@ -32,6 +33,7 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="musicmatch", description="MusicMatch: biblioteca musical local com agente de IA.")
     parser.add_argument("--setup", action="store_true", help="configura a chave da API Gemini e sai")
     parser.add_argument("--paths", action="store_true", help="mostra onde ficam a configuração e os dados e sai")
+    parser.add_argument("--version", action="store_true", help="mostra a versão, de onde ela foi instalada e sai")
     return parser.parse_args(argv)
 
 
@@ -47,6 +49,9 @@ def _print_paths() -> None:
 def main(argv: Optional[Sequence[str]] = None) -> None:
     """Função principal executada pelo comando de terminal 'musicmatch'."""
     args = _parse_args(sys.argv[1:] if argv is None else argv)
+    if args.version:
+        print("\n".join(describe_build().lines()))
+        return
     if args.paths:
         _print_paths()
         return
