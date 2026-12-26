@@ -7,6 +7,8 @@ Single-pass design (decoding dominates the cost, so each file is decoded exactly
                             └─> mono excerpt (first EXCERPT_SECONDS) ─> 11025 Hz
                                     ├─> compute_fingerprint (first 120 s after silence)
                                     ├─> estimate_tempo
+                                    ├─> estimate_onset_density
+                                    ├─> estimate_brightness
                                     └─> estimate_key
 
 The analyzer is stateless and thread-safe: it never touches the database, so the batch
@@ -20,6 +22,7 @@ from typing import List, Optional
 import numpy as np
 
 from musicmatch.domain.analysis import AudioFeatures
+from musicmatch.dsp.energy import curve_fullness, estimate_brightness, estimate_onset_density
 from musicmatch.dsp.fingerprint import (
     FINGERPRINT_ALGORITHM,
     FINGERPRINT_SAMPLE_RATE,
@@ -80,6 +83,7 @@ class AudioAnalyzer:
         peaks, rms = waveform.summary()
         fingerprint = compute_fingerprint(mono, FINGERPRINT_SAMPLE_RATE)
         tempo = estimate_tempo(mono, FINGERPRINT_SAMPLE_RATE)
+        start_lufs, end_lufs = meter.edge_loudness()
         key = estimate_key(mono, FINGERPRINT_SAMPLE_RATE)
 
         return AudioFeatures(
@@ -96,6 +100,11 @@ class AudioAnalyzer:
             camelot_key=key.camelot if key else None,
             key_confidence=key.confidence if key else None,
             tuning_cents=key.tuning_cents if key else None,
+            onset_density=estimate_onset_density(mono, FINGERPRINT_SAMPLE_RATE),
+            brightness_hz=estimate_brightness(mono, FINGERPRINT_SAMPLE_RATE),
+            curve_fullness=curve_fullness(rms),
+            start_lufs=start_lufs,
+            end_lufs=end_lufs,
             fingerprint_algorithm=FINGERPRINT_ALGORITHM,
             fingerprint_hash=fingerprint_digest(fingerprint) if fingerprint.size else None,
             fingerprint_frames=int(fingerprint.size),

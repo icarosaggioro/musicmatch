@@ -22,6 +22,8 @@ Forces:
 
 We rejected shuffle/sort as persistent modes, which would need a play-order permutation kept alongside the list. They would conflict with `/queue-add`, and would make `/queue` show one order while playing another.
 
+> *Amended by [ADR 0025](0025-mixer-beat-matched-transitions-prepared-ahead-of-time.md)*: `/queue-mix [on|off]` is a third persistent mode. It goes together with either of these two.
+
 ### 2. Shuffle and sort reorder the whole queue; playback continues from an anchor entry
 Every entry is reordered, including the ones already played in this pass. Entries are moved by index, so each copy of a duplicated track stays a distinct entry. Playback continues from the **anchor entry**:
 - The current entry (playing or paused), or
@@ -75,7 +77,7 @@ Shuffle uses a per-player `random.Random` (injectable for deterministic tests). 
 ### 6. The `/queue-<action>` family
 Every playback-queue command is named `/queue` or `/queue-<action>`:
 
-`/queue`, `/queue-play`, `/queue-add`, `/queue-add-last`, `/queue-remove`, `/queue-clear`, `/queue-repeat`, `/queue-consume`, `/queue-shuffle`, `/queue-sort`.
+`/queue`, `/queue-play`, `/queue-add`, `/queue-add-last`, `/queue-remove`, `/queue-clear`, `/queue-repeat`, `/queue-consume`, `/queue-mix`, `/queue-shuffle`, `/queue-sort`.
 
 `/play queue` was the one exception. It is replaced by **`/queue-play`**; `/play` is documented as `/play [id]`. `/play queue` (and `/play fila`) is still accepted but no longer advertised. The new commands get no aliases: a `/fila-…` alias would break the rule. `/queue` keeps its existing `/fila` alias. A test enforces the naming rule over the registry.
 

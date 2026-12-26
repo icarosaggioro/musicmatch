@@ -7,7 +7,7 @@ Usage:
     /analyze --limit <n>          Process at most n tracks in this run.
     /analyze --workers <n>        Parallel decoders (default: MUSICMATCH_ANALYSIS_WORKERS or up to 4).
     /analyze status               Coverage of the analysis and decoder availability.
-    /analyze show <track_id>      Loudness, tempo, key, fingerprint and waveform of one track.
+    /analyze show <id>            Loudness, tempo, key, energy, fingerprint and waveform of one track.
 
 Ctrl+C stops the run gracefully: finished tracks are already saved and the next /analyze
 resumes with the remaining ones.
@@ -16,6 +16,8 @@ resumes with the remaining ones.
 from typing import List, Optional, Tuple
 
 from musicmatch.commands.base import Command, CommandContext
+from musicmatch.commands.player import resolve_track
+from musicmatch.storage.sqlite_repo import SQLiteTrackRepository
 
 
 def _analysis_service():
@@ -40,7 +42,7 @@ class AnalyzeCommand(Command):
         self._default_error_messages = {
             "usage": "Uso: /analyze [caminho] [--force] [--limit N] [--workers N] | /analyze status | /analyze show <id>",
             "invalid_number": "Os parâmetros --limit e --workers exigem um número inteiro positivo.",
-            "missing_id": "Uso: /analyze show <track_id>",
+            "missing_id": "Uso: /analyze show <id>",
         }
 
     def execute(self, args: List[str], ctx: CommandContext) -> bool:
@@ -137,17 +139,21 @@ class AnalyzeCommand(Command):
         if not args:
             ctx.ui.render_error(errors["missing_id"])
             return True
-        track_id = args[0]
-        track = ctx.db.get_track(track_id) if hasattr(ctx.db, "get_track") else None
-        if not track:
-            ctx.ui.render_error(f"Faixa '{track_id}' não encontrada no catálogo.")
+        track = resolve_track(args[0], ctx)  # also the short IDs that /list and /search show
+        if track is None:
             return True
-        analysis = _analysis_service().get_analysis(track_id)
+        analysis = _analysis_service().get_analysis(track.id)
         if analysis is None:
             ctx.ui.render_warning("Esta faixa ainda não foi analisada.")
             ctx.ui.render_info("Rode /analyze para medir LUFS, BPM, tonalidade e fingerprint.")
             return True
         ctx.ui.render_track_analysis(track, analysis)
+        if isinstance(ctx.db, SQLiteTrackRepository):
+            from musicmatch.services.curator import CuratorService
+
+            energy = CuratorService(ctx.db).energy_of(track.id)
+            if energy is not None:
+                ctx.ui.render_info(f"Energia: {energy * 100:.0f} de 100 (mais energética que {energy:.0%} da sua biblioteca analisada).")
         return True
 
 

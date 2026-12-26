@@ -87,7 +87,7 @@ class Harness:
             finally:
                 store.close()
             self.ui.render_saved_playback(len(queue), saved.track, saved.position_seconds,
-                                        repeat=saved.repeat, consume=saved.consume)
+                                        repeat=saved.repeat, consume=saved.consume, mix=saved.mix)
         except Exception:
             pass  # a startup hint must never prevent the REPL from starting
 

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import List, Optional, Tuple, Union
 
 from musicmatch.domain.models import Track
+from musicmatch.domain.player import PlayOutcome
 from musicmatch.storage.schema import apply_schema
 from musicmatch.storage.sqlite_repo import row_to_track
 
@@ -35,12 +36,15 @@ class SavedSession:
     current_entry: Optional[int] = None
     repeat: bool = False
     consume: bool = False
+    mix: bool = False
+    history_id: Optional[int] = None  # open play-history row of the paused track, once it counted
 
 
 @dataclass(frozen=True)
 class PlayRecord:
     track_play_count: int
     total_plays: int
+    history_id: Optional[int] = None  # the play-history row, to be closed with record_outcome()
 
 
 class SQLitePlaybackStore:
@@ -81,11 +85,12 @@ class SQLitePlaybackStore:
                 """
                 SELECT s.position_seconds, s.listened_seconds, s.play_counted, s.volume,
                        s.state AS session_state, s.queue_cursor, s.current_entry, s.repeat_mode,
-                       s.consume_mode, t.*
+                       s.consume_mode, s.history_id, s.mix_mode, t.*
                 FROM player_session s LEFT JOIN tracks t ON t.id = s.current_track_id
                 WHERE s.id = 1;
                 """
             ).fetchone()
+            history_id = self._open_history_id(row) if row is not None else None
         if row is None:
             return SavedSession(track=None, position_seconds=0.0, listened_seconds=0.0, play_counted=False, volume=None)
         track = row_to_track(row) if row["id"] is not None else None
@@ -100,7 +105,21 @@ class SQLitePlaybackStore:
             current_entry=row["current_entry"] if track else None,
             repeat=bool(row["repeat_mode"]),
             consume=bool(row["consume_mode"]),
+            mix=bool(row["mix_mode"]),
+            history_id=history_id,
         )
+
+    def _open_history_id(self, row: sqlite3.Row) -> Optional[int]:
+        """The history row the paused track still has to close. A track paused by a version that did
+        not save it yet (ADR 0024) finds its row: otherwise that one play would be logged twice."""
+        if row["id"] is None or row["session_state"] != "PAUSED" or not row["play_counted"]:
+            return None
+        if row["history_id"] is not None:
+            return int(row["history_id"])
+        found = self._conn.execute(
+            "SELECT id FROM play_history WHERE track_id = ? AND outcome IS NULL ORDER BY id DESC LIMIT 1;", (row["id"],)
+        ).fetchone()
+        return int(found["id"]) if found else None
 
     def save_session(
         self,
@@ -114,6 +133,8 @@ class SQLitePlaybackStore:
         current_entry: Optional[int] = None,
         repeat: bool = False,
         consume: bool = False,
+        history_id: Optional[int] = None,
+        mix: bool = False,
     ) -> None:
         with self._lock, self._conn:
             exists = track_id is not None and self._conn.execute(
@@ -123,8 +144,8 @@ class SQLitePlaybackStore:
                 """
                 INSERT INTO player_session (id, current_track_id, position_seconds, listened_seconds,
                                             play_counted, volume, state, queue_cursor, current_entry,
-                                            repeat_mode, consume_mode, updated_at)
-                VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+                                            repeat_mode, consume_mode, history_id, mix_mode, updated_at)
+                VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
                 ON CONFLICT(id) DO UPDATE SET
                     current_track_id = excluded.current_track_id,
                     position_seconds = excluded.position_seconds,
@@ -136,6 +157,8 @@ class SQLitePlaybackStore:
                     current_entry = excluded.current_entry,
                     repeat_mode = excluded.repeat_mode,
                     consume_mode = excluded.consume_mode,
+                    history_id = excluded.history_id,
+                    mix_mode = excluded.mix_mode,
                     updated_at = excluded.updated_at;
                 """,
                 (
@@ -149,6 +172,8 @@ class SQLitePlaybackStore:
                     current_entry if exists else None,
                     int(bool(repeat)),
                     int(bool(consume)),
+                    history_id if exists else None,
+                    int(bool(mix)),
                 ),
             )
 
@@ -168,13 +193,13 @@ class SQLitePlaybackStore:
                 (TOTAL_PLAYS_KEY,),
             )
             # A track unindexed while playing still counts in the total; its history row is anonymous.
-            self._conn.execute(
+            history_id = self._conn.execute(
                 """
                 INSERT INTO play_history (track_id, listened_seconds)
                 VALUES ((SELECT id FROM tracks WHERE id = ?), ?);
                 """,
                 (track_id, round(float(listened_seconds), 3)),
-            )
+            ).lastrowid
             track_row = self._conn.execute("SELECT play_count FROM tracks WHERE id = ?;", (track_id,)).fetchone()
             total_row = self._conn.execute(
                 "SELECT value FROM playback_stats WHERE key = ?;", (TOTAL_PLAYS_KEY,)
@@ -182,20 +207,44 @@ class SQLitePlaybackStore:
         return PlayRecord(
             track_play_count=int(track_row["play_count"]) if track_row else 0,
             total_plays=int(total_row["value"]) if total_row else 0,
+            history_id=history_id,
         )
+
+    def record_outcome(self, track_id: str, listened_seconds: float, outcome: PlayOutcome,
+                       history_id: Optional[int] = None) -> None:
+        """Logs how a play-through ended (ADR 0024). A counted play already has its history row, which
+        is closed with the outcome and the time really heard; a play left before it counted gets a
+        row of its own and never touches the play counters."""
+        listened = round(float(listened_seconds), 3)
+        with self._lock, self._conn:
+            if history_id is not None:
+                closed = self._conn.execute(
+                    "UPDATE play_history SET outcome = ?, listened_seconds = ? WHERE id = ?;",
+                    (outcome, listened, history_id),
+                ).rowcount
+                if closed:
+                    return
+            self._conn.execute(
+                """
+                INSERT INTO play_history (track_id, listened_seconds, outcome)
+                VALUES ((SELECT id FROM tracks WHERE id = ?), ?, ?);
+                """,
+                (track_id, listened, outcome),
+            )
 
     def total_plays(self) -> int:
         with self._lock:
             row = self._conn.execute("SELECT value FROM playback_stats WHERE key = ?;", (TOTAL_PLAYS_KEY,)).fetchone()
         return int(row["value"]) if row else 0
 
-    def recent_history(self, limit: int = 20) -> List[Tuple[Optional[str], str, float]]:
+    def recent_history(self, limit: int = 20) -> List[Tuple[Optional[str], str, float, Optional[str]]]:
+        """The latest plays, newest first: (track ID, UTC time, seconds heard, outcome)."""
         with self._lock:
             rows = self._conn.execute(
-                "SELECT track_id, played_at, listened_seconds FROM play_history ORDER BY id DESC LIMIT ?;",
+                "SELECT track_id, played_at, listened_seconds, outcome FROM play_history ORDER BY id DESC LIMIT ?;",
                 (int(limit),),
             ).fetchall()
-        return [(row["track_id"], row["played_at"], row["listened_seconds"]) for row in rows]
+        return [(row["track_id"], row["played_at"], row["listened_seconds"], row["outcome"]) for row in rows]
 
     def close(self) -> None:
         with self._lock:

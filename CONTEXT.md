@@ -90,6 +90,10 @@ _Avoid_: Loop mode, repeat-one, continuous play
 The persistent queue setting (`/queue-consume`) under which a queue entry leaves the Play Queue once it has been played (the Play Count rule) and playback moves on from it (it ends, `/next`, `/play <id>`). Entries skipped early, stopped, paused or unavailable stay. Off by default: played entries are kept. Excludes Repeat Mode.
 _Avoid_: Auto-remove, auto-clean, pop mode, history trimming
 
+**Mix Mode**:
+The persistent queue setting (`/queue-mix`) under which each queue entry flows into the next one without a gap, through a Transition. It goes together with Repeat Mode or Consume Mode. Off by default: albums keep their own transitions.
+_Avoid_: Auto-DJ, gapless mode, crossfade setting
+
 **Queue Reorder**:
 Shuffling (`/queue-shuffle`) or sorting (`/queue-sort`) the whole Play Queue, also during playback. It rearranges the list itself, so `/queue` always shows the real play order. Playback continues from the current entry: sorting keeps it at its new position, shuffling moves it to the top.
 _Avoid_: Shuffle mode, sort mode, play order, random play
@@ -111,12 +115,64 @@ The number of times a track was actually listened to past the play-count thresho
 _Avoid_: Views, hits, queue count
 
 **Play History**:
-The append-only log of counted plays (track, timestamp, listened seconds) kept even when a track is later unindexed; raw material for learning listening preferences.
+The log of play-throughs (track, timestamp, listened seconds, Play Outcome), counted or not, kept even when a track is later unindexed; the raw material of the Mood Curator's memory. Its number of rows is not the Total Play Count.
 _Avoid_: Scrobble log, recently played list
+
+**Play Outcome**:
+How a play-through ended: finished (played to its end), skipped (the user moved on to something else) or stopped (the user stopped listening, which says nothing about the track). A paused track has no outcome yet.
+_Avoid_: Play result, completion status, rating
 
 **Short Track ID**:
 Any unique prefix (at least 4 hex digits, `trk_` optional) of a Canonical Path Hash ID accepted by playback commands; listings show the first 8 hex digits (e.g. `trk_3fa2b9c1`).
 _Avoid_: Track number, index, alias
+
+### Curation Domain
+
+**Mood Curator**:
+The offline, rules-based feature that turns a Curation Request into a Curated Set from the user's own Library (ADR 0023, ADR 0024). It uses no AI model and no network.
+_Avoid_: AI curator, recommendation engine, auto-DJ
+
+**Curation Request**:
+What the user types after `/curate`, in a small English language: energy, arc, tempo range, duration and key rule, for example `calm, 90-110 bpm, build to energetic over 40 min`.
+_Avoid_: Prompt, query, vibe
+
+**Energy Score**:
+How energetic a track feels relative to the user's own Library, from 0 to 1 (shown as 0 to 100): 0.85 means more energetic than 85% of it. Combined from loudness, rhythmic density, tempo, brightness and dynamics with documented weights. Key is not part of it.
+_Avoid_: Mood, valence, intensity, danceability
+
+**Energy Arc**:
+The Energy Score a Curation Request asks for at each moment of the set: steady, rising, falling or with turns.
+_Avoid_: Curve, mood path, progression
+
+**Curated Set**:
+The ordered tracks the Mood Curator picked for a request. It goes to the Play Queue and becomes a Playlist only when the user saves it.
+_Avoid_: Mix (reserved for beat-matched playback), playlist, queue
+
+**Doubtful Tempo**:
+A measured tempo that may be half or double the real one, because the number of onsets per beat does not suit it. Used for a tempo range only as a last resort.
+_Avoid_: Low-confidence BPM (confidence does not reveal these errors), wrong tempo
+
+**Affinity / Rest**:
+The two things the Mood Curator remembers about a track: whether its plays tend to be finished or skipped, fading over months, and whether it was heard in the last week, which makes it less likely but never bans it.
+_Avoid_: Rating, like, blacklist
+
+**Mood Definition**:
+A word of the user's own vocabulary, saved with `/define`, that stands for part of a Curation Request.
+_Avoid_: Macro, alias, preset
+
+### Mixing Domain
+
+**Mixer**:
+The part of the player that prepares the Transition to the next queue entry while the current one plays (ADR 0025). It changes how tracks meet, never which tracks play or in what order: that is the Mood Curator and the Play Queue.
+_Avoid_: DJ engine, auto-DJ, crossfader
+
+**Transition**:
+The few seconds in which two tracks sound together and one gives way to the other: beat-matched, a crossfade or a cut, depending on what the two allow. It is rendered before it plays, and everything outside it is the untouched original.
+_Avoid_: Mix (the whole set as heard), fade, blend
+
+**Beat Grid**:
+The positions of the beats in a passage, and which of them start a bar. Found for the end of one track and the start of the next, and not stored.
+_Avoid_: Tempo (how fast the beats come, not where they are), BPM map
 
 ### Diagnostics Domain
 

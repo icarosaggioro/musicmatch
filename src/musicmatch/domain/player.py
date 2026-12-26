@@ -39,6 +39,14 @@ def play_count_threshold(duration_seconds: Optional[float], seconds: float = DEF
     return seconds
 
 
+# How a play-through ended (ADR 0024), logged in the play history:
+#   FINISHED  the track played to its end
+#   SKIPPED   the user moved on to something else (/next, /play <other track>, /queue-play)
+#   STOPPED   the user stopped listening (/stop) or restarted the same track: says nothing about the track
+# A paused track has no outcome yet, also across restarts.
+PlayOutcome = Literal["FINISHED", "SKIPPED", "STOPPED"]
+
+
 class PlayerState(str, Enum):
     STOPPED = "STOPPED"
     PLAYING = "PLAYING"
@@ -61,6 +69,7 @@ PlayerEventKind = Literal[
     "QUEUE_REPEATED",  # repeat mode: the queue ran out and playback wrapped to the first entry
     "REPEAT_CHANGED",  # /queue-repeat turned repeat mode on or off
     "CONSUME_CHANGED",  # /queue-consume turned consume mode on or off
+    "MIX_CHANGED",  # /queue-mix turned mix mode on or off
     "QUEUE_ENTRY_CONSUMED",  # consume mode: a played entry left the queue as playback moved on
     "QUEUE_LOADED",  # /playlist-load replaced the queue with a playlist, or appended one to it
     "PLAY_COUNTED",  # listening passed the play-count threshold: track and total counters increased
@@ -167,4 +176,5 @@ class PlayerStatus(BaseModel):
     total_plays: int = Field(default=0, ge=0, description="Library-wide counted plays")
     repeat: bool = Field(default=False, description="Repeat mode: after the last entry the queue starts over")
     consume: bool = Field(default=False, description="Consume mode: played entries leave the queue")
+    mix: bool = Field(default=False, description="Mix mode: queue entries flow into one another without a gap")
     output_backend: Optional[str] = Field(default=None, description="Audio API in use, e.g. 'WASAPI', 'Core Audio', 'PulseAudio'")

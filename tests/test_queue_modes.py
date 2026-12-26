@@ -471,7 +471,7 @@ def test_harness_startup_notice_mentions_the_queue_modes(tmp_path, tagged, monke
     agent.model_name = "test"
     monkeypatch.setattr("builtins.input", lambda _prompt="": (_ for _ in ()).throw(EOFError()))
     Harness(agent=agent, ui=ui, registry=CommandRegistry(), database=repo).start()
-    assert ui.render_saved_playback.call_args.kwargs == {"repeat": False, "consume": True}
+    assert ui.render_saved_playback.call_args.kwargs == {"repeat": False, "consume": True, "mix": False}
     repo.close()
 
 
@@ -501,7 +501,7 @@ def test_every_queue_command_follows_the_queue_dash_naming_rule():
     queue_commands = [cls() for cls in PLAYER_COMMANDS if cls.__name__.startswith("Queue")]
     names = {cmd.get_name() for cmd in queue_commands}
     assert names == {"/queue", "/queue-play", "/queue-add", "/queue-add-last", "/queue-remove", "/queue-clear",
-                     "/queue-repeat", "/queue-consume", "/queue-shuffle", "/queue-sort"}
+                     "/queue-repeat", "/queue-consume", "/queue-mix", "/queue-shuffle", "/queue-sort"}
     for cmd in queue_commands:
         assert all(alias in ("/fila",) for alias in cmd.get_aliases())  # no off-pattern aliases were added
     # Nothing outside the family is named after the queue, and /play no longer advertises 'queue'.

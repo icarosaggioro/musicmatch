@@ -5,6 +5,7 @@ arrays, outputs are small immutable results. This is deliberately the seam where
 planned Rust engine (musicmatch_core via PyO3) can replace individual algorithms.
 """
 
+from musicmatch.dsp.energy import curve_fullness, estimate_brightness, estimate_onset_density
 from musicmatch.dsp.fingerprint import (
     FINGERPRINT_ALGORITHM,
     FingerprintComparison,
@@ -26,6 +27,9 @@ __all__ = [
     "WaveformAccumulator",
     "compare_fingerprints",
     "compute_fingerprint",
+    "curve_fullness",
+    "estimate_brightness",
     "estimate_key",
+    "estimate_onset_density",
     "estimate_tempo",
 ]
