@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [Unreleased]
+### Added
+- `/version` and `musicmatch --version` (#73): the version, where this copy was installed from (the GitHub tag, branch or commit given to `install.ps1 -Ref`, a VCS commit or a local checkout, read from the package's install record) and the Python version. A build installed from a branch or commit reports the same version number as the last release; its source tells them apart.
 
 ## [0.3.4] - 2026-12-20
 ### Added

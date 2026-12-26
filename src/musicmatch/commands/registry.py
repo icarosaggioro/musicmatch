@@ -31,6 +31,7 @@ from musicmatch.commands.search import SearchCommand
 from musicmatch.commands.staging import StagingCommand
 from musicmatch.commands.status import StatusCommand
 from musicmatch.commands.unindex import UnindexCommand
+from musicmatch.commands.version import VersionCommand
 
 
 def split_command_line(raw_input: str) -> List[str]:
@@ -75,6 +76,7 @@ class CommandRegistry:
             StagingCommand(),
             StatusCommand(),
             UnindexCommand(),
+            VersionCommand(),
         ]
         defaults.extend(command_class() for command_class in PLAYER_COMMANDS)
         defaults.extend(command_class() for command_class in PLAYLIST_COMMANDS)
