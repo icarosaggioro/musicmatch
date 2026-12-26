@@ -29,6 +29,7 @@ def archive(url):
          "GitHub icarosaggioro/musicmatch, feat/10-rcs-v1-curator-and-mixer"),
         ("https://github.com/icarosaggioro/musicmatch/archive/refs/tags/v0.3.4.tar.gz", "GitHub icarosaggioro/musicmatch, v0.3.4"),
         ("https://user:secret@example.com/builds/musicmatch.zip?token=x", "https://example.com/builds/musicmatch.zip"),
+        ("https://me@[2001:db8::1]:8443/builds/musicmatch.zip", "https://[2001:db8::1]:8443/builds/musicmatch.zip"),
     ],
 )
 def test_an_archive_install_shows_its_ref(url, shown):

@@ -49,9 +49,7 @@ def _short(ref: str) -> str:
 
 def _without_credentials(url: str) -> str:
     parts = urlsplit(url)
-    host = parts.hostname or ""
-    if parts.port:
-        host = f"{host}:{parts.port}"
+    host = parts.netloc.rpartition("@")[2]  # keeps the port and the brackets of an IPv6 address
     return f"{parts.scheme}://{host}{parts.path}"
 
 
