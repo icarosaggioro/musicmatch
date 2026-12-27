@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ---
 
 ## [Unreleased]
+
+## [0.4.0] - 2026-12-27
 ### Added
 - Mood Curator (Front 4, ADR 0023, ADR 0024, #10), offline and without an AI model:
   - `/curate <request> [--append]` builds a set from your library, for example `/curate calm, 90-110 bpm, build to energetic over 40 min`, and puts it in the play queue. The set keeps to the duration (± 2 min), the tempo range and the energy arc, at least 90% of neighbouring tracks have compatible keys, and no recording repeats; an independent checker verifies each set. When the library cannot satisfy a request, it says which part to loosen and suggests what to type.
@@ -171,7 +173,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Architecture Documentation**:
   - ADRs 0001 to 0009 recording every foundational decision of the system.
 
-[Unreleased]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/icarosaggioro/musicmatch/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.4...v0.4.0
 [0.3.4]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/icarosaggioro/musicmatch/compare/v0.3.1...v0.3.2
