@@ -107,6 +107,7 @@ The player **does not write to the catalog**. It works on `Track` snapshots, so 
 
 ### Known limitations
 - Not gapless: each track opens its own device, which adds a short gap (tens of milliseconds). No crossfade or seek yet.
+  > *Amended by [ADR 0025](0025-mixer-beat-matched-transitions-prepared-ahead-of-time.md)*: in mix mode one device stays open and each track flows into the next. Without it the gap remains (about 350 ms measured on the null device).
 - Loudness normalization is not applied yet, even though ADR 0014 measures integrated LUFS per track. A ReplayGain-style gain (e.g. towards −14 LUFS, capped by the sample peak) is a natural next step.
 - The queue and volume live in memory and are not persisted across sessions. *(Superseded by [ADR 0016](0016-persistent-play-queue-resume-and-play-counting.md): queue, cursor, paused position, volume and play counters are now persistent.)*
 - macOS was not exercised in this environment. Support relies on miniaudio's Core Audio backend and its published universal macOS wheels.

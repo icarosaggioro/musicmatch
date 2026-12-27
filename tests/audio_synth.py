@@ -20,11 +20,19 @@ _MINOR = [0, 2, 3, 5, 7, 8, 10]
 _PROGRESSIONS = {"major": [0, 3, 4, 0], "minor": [0, 3, 4, 0]}
 
 
+@lru_cache(maxsize=512)
 def _note(freq: float, dur: float, sr: int, harmonics: int = 6, decay: float = 3.0) -> np.ndarray:
+    """One plucked note (read-only: songs repeat the same few notes, so they are shared)."""
     t = np.arange(int(dur * sr)) / sr
-    tone = sum(np.sin(2 * np.pi * freq * k * t) / k for k in range(1, harmonics + 1))
-    env = np.exp(-decay * t) * np.minimum(1.0, t * 200.0)
-    return tone * env
+    # sin(k x) is the imaginary part of exp(i x) ** k: one multiplication per harmonic instead of one sine.
+    turn = np.exp(2j * np.pi * freq * t)
+    power, tone = turn.copy(), turn.imag.copy()
+    for k in range(2, harmonics + 1):
+        power *= turn
+        tone += power.imag / k
+    note = tone * (np.exp(-decay * t) * np.minimum(1.0, t * 200.0))
+    note.setflags(write=False)
+    return note
 
 
 def _midi_to_hz(midi: float) -> float:

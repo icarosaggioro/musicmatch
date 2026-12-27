@@ -126,7 +126,12 @@ CREATE TABLE IF NOT EXISTS track_analysis (
     fingerprint BLOB,
     waveform_peaks BLOB,
     waveform_rms BLOB,
-    processing_ms REAL
+    processing_ms REAL,
+    onset_density REAL,
+    brightness_hz REAL,
+    curve_fullness REAL,
+    start_lufs REAL,
+    end_lufs REAL
 );
 """
 
@@ -147,7 +152,7 @@ CREATE TABLE IF NOT EXISTS play_queue (
 
 # Single-row table: the last played track and its position, the player state (PAUSED keeps a
 # resume point, STOPPED means "restart from the beginning of the queue"), the queue cursor and
-# the queue modes repeat and consume (ADR 0017).
+# the queue modes repeat and consume (ADR 0017) and mix (ADR 0025).
 CREATE_PLAYER_SESSION_TABLE = """
 CREATE TABLE IF NOT EXISTS player_session (
     id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -161,6 +166,8 @@ CREATE TABLE IF NOT EXISTS player_session (
     current_entry INTEGER,
     repeat_mode INTEGER NOT NULL DEFAULT 0,
     consume_mode INTEGER NOT NULL DEFAULT 0,
+    history_id INTEGER,
+    mix_mode INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT DEFAULT (datetime('now'))
 );
 """
@@ -230,18 +237,49 @@ CREATE TABLE IF NOT EXISTS playback_stats (
 );
 """
 
-# Append-only log of counted plays: the raw material for future listening-habit learning.
+# One row per play-through and how it ended (ADR 0024): the raw material of the curator's memory.
+# 'outcome' is FINISHED, SKIPPED or STOPPED. It is NULL while a counted play is still open (playing
+# or paused; player_session.history_id points to it), when the file broke while playing, and for
+# plays logged before outcomes existed (only counted plays were logged then).
 CREATE_PLAY_HISTORY_TABLE = """
 CREATE TABLE IF NOT EXISTS play_history (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     track_id TEXT REFERENCES tracks(id) ON DELETE SET NULL ON UPDATE CASCADE,
     played_at TEXT NOT NULL DEFAULT (datetime('now')),
-    listened_seconds REAL NOT NULL
+    listened_seconds REAL NOT NULL,
+    outcome TEXT
 );
 """
 
 CREATE_INDEX_PLAY_HISTORY_TRACK = """
 CREATE INDEX IF NOT EXISTS idx_play_history_track ON play_history(track_id);
+"""
+
+# Mood Curator (ADR 0024): the user's own words ('/define') and the last set with the facts behind
+# each pick, so '/why' answers after a restart too. Facts and request are JSON of domain.curation.
+CREATE_MOOD_DEFINITIONS_TABLE = """
+CREATE TABLE IF NOT EXISTS mood_definitions (
+    word_key TEXT PRIMARY KEY,
+    word TEXT NOT NULL,
+    constraints TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+"""
+
+CREATE_CURATED_SET_TABLE = """
+CREATE TABLE IF NOT EXISTS curated_set (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    request TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+"""
+
+CREATE_CURATED_PICKS_TABLE = """
+CREATE TABLE IF NOT EXISTS curated_picks (
+    position INTEGER PRIMARY KEY,
+    track_id TEXT NOT NULL REFERENCES tracks(id) ON DELETE CASCADE ON UPDATE CASCADE,
+    facts TEXT NOT NULL
+);
 """
 
 ALL_SCHEMA_STATEMENTS = [
@@ -263,6 +301,9 @@ ALL_SCHEMA_STATEMENTS = [
     CREATE_INDEX_PLAYLIST_ENTRIES_TRACK,
     CREATE_ISSUES_TABLE,
     CREATE_INDEX_ISSUES_STATUS,
+    CREATE_MOOD_DEFINITIONS_TABLE,
+    CREATE_CURATED_SET_TABLE,
+    CREATE_CURATED_PICKS_TABLE,
 ]
 
 # Columns added to 'tracks' after its first release; applied idempotently to existing databases.
@@ -278,6 +319,14 @@ TRACKS_COLUMN_MIGRATIONS = [
     ("last_played_at", "TEXT"),
 ]
 
+# Columns added to 'track_analysis' after its first version (ADR 0024: inputs of the energy score).
+TRACK_ANALYSIS_COLUMN_MIGRATIONS = [
+    ("onset_density", "REAL"),
+    ("brightness_hz", "REAL"),
+    ("curve_fullness", "REAL"),
+    ("start_lufs", "REAL"),
+    ("end_lufs", "REAL"),
+]
 
 # Columns added to 'player_session' after its first version.
 PLAYER_SESSION_COLUMN_MIGRATIONS = [
@@ -286,25 +335,35 @@ PLAYER_SESSION_COLUMN_MIGRATIONS = [
     ("current_entry", "INTEGER"),
     ("repeat_mode", "INTEGER NOT NULL DEFAULT 0"),  # ADR 0017
     ("consume_mode", "INTEGER NOT NULL DEFAULT 0"),  # ADR 0017
+    ("history_id", "INTEGER"),  # ADR 0024: the open play-history row of the paused track
+    ("mix_mode", "INTEGER NOT NULL DEFAULT 0"),  # ADR 0025
 ]
+
+# Columns added to 'play_history' after its first version.
+PLAY_HISTORY_COLUMN_MIGRATIONS = [
+    ("outcome", "TEXT"),  # ADR 0024
+]
+
+
+def _add_missing_columns(conn, table: str, columns) -> None:
+    existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table});").fetchall()}
+    for name, column_type in columns:
+        if name not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {column_type};")
 
 
 def apply_schema(conn) -> None:
     """Creates/migrates every table, index and trigger (idempotent; shared by all connections)."""
     with conn:
         conn.execute(CREATE_TRACKS_TABLE)
-        existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(tracks);").fetchall()}
-        for col_name, col_type in TRACKS_COLUMN_MIGRATIONS:
-            if col_name not in existing_cols:
-                conn.execute(f"ALTER TABLE tracks ADD COLUMN {col_name} {col_type};")
+        _add_missing_columns(conn, "tracks", TRACKS_COLUMN_MIGRATIONS)
         had_fts = conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'tracks_fts';").fetchone() is not None
         for statement in ALL_SCHEMA_STATEMENTS:
             if statement != CREATE_TRACKS_TABLE:
                 conn.execute(statement)
-        session_cols = {row[1] for row in conn.execute("PRAGMA table_info(player_session);").fetchall()}
-        for col_name, col_type in PLAYER_SESSION_COLUMN_MIGRATIONS:
-            if col_name not in session_cols:
-                conn.execute(f"ALTER TABLE player_session ADD COLUMN {col_name} {col_type};")
+        _add_missing_columns(conn, "track_analysis", TRACK_ANALYSIS_COLUMN_MIGRATIONS)
+        _add_missing_columns(conn, "player_session", PLAYER_SESSION_COLUMN_MIGRATIONS)
+        _add_missing_columns(conn, "play_history", PLAY_HISTORY_COLUMN_MIGRATIONS)
         # An FTS5 external-content index created over existing rows starts empty; the first
         # UPDATE/DELETE trigger would then "delete" never-indexed entries and corrupt it.
         if not had_fts and conn.execute("SELECT 1 FROM tracks LIMIT 1;").fetchone() is not None:

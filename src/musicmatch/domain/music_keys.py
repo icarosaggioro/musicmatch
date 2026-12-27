@@ -27,6 +27,15 @@ def camelot_code(tonic: int, mode: str) -> str:
     return f"{_CAMELOT_MAJOR[tonic % 12]}B"
 
 
+def camelot_compatible(a: Optional[str], b: Optional[str]) -> bool:
+    """Harmonic mixing rule: the same code, its neighbours on the wheel (8A: 7A, 9A; 12A: 1A) or the
+    relative major/minor (8B). An unknown key is compatible with nothing: nobody can promise it."""
+    if not a or not b:
+        return False
+    steps = (int(a[:-1]) - int(b[:-1])) % 12
+    return steps in (0, 1, 11) if a[-1] == b[-1] else steps == 0
+
+
 def parse_key_name(name: Optional[str]) -> Optional[Tuple[int, str]]:
     """Inverse of key_name: 'F# minor' -> (6, 'minor'); None when unparseable."""
     if not name:

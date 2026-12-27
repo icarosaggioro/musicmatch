@@ -13,6 +13,7 @@ from musicmatch.commands.analyze import AnalyzeCommand
 from musicmatch.commands.audit import AuditCommand
 from musicmatch.commands.base import Command, CommandContext
 from musicmatch.commands.clear import ClearCommand
+from musicmatch.commands.curate import CURATOR_COMMANDS
 from musicmatch.commands.delete import DeleteCommand
 from musicmatch.commands.download import DownloadCommand
 from musicmatch.commands.exit import ExitCommand
@@ -81,6 +82,7 @@ class CommandRegistry:
         defaults.extend(command_class() for command_class in PLAYER_COMMANDS)
         defaults.extend(command_class() for command_class in PLAYLIST_COMMANDS)
         defaults.extend(command_class() for command_class in ISSUE_COMMANDS)
+        defaults.extend(command_class() for command_class in CURATOR_COMMANDS)
         for cmd in defaults:
             self.register(cmd)
 

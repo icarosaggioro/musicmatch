@@ -162,6 +162,37 @@ def test_exact_fingerprint_groups_query():
     assert [[row["track_id"] for row in group] for group in groups] == [["trk_1", "trk_2"]]
 
 
+def test_energy_measurements_round_trip():
+    repo = SQLiteTrackRepository(db_path=":memory:")
+    repo.insert_track(_track())
+    measured = dict(onset_density=3.25, brightness_hz=1480.5, curve_fullness=0.71, start_lufs=-14.2, end_lufs=-9.9)
+    repo.save_analyses([_analysis(**measured)])
+    stored = repo.get_analysis("trk_1").features
+    assert {name: getattr(stored, name) for name in measured} == measured
+
+
+def test_analyses_of_version_1_are_kept_and_become_pending(tmp_path):
+    """A 0.3.3 catalog lacks the energy columns: they are added, and /analyze measures the tracks again."""
+    db_path = tmp_path / "v1.db"
+    repo = SQLiteTrackRepository(db_path=db_path)
+    repo.insert_track(_track())
+    repo.save_analyses([_analysis()])
+    for column in ("onset_density", "brightness_hz", "curve_fullness", "start_lufs", "end_lufs"):
+        repo.conn.execute(f"ALTER TABLE track_analysis DROP COLUMN {column}")
+    repo.conn.execute("UPDATE track_analysis SET analysis_version = 1")
+    repo.conn.commit()
+    repo.close()
+
+    upgraded = SQLiteTrackRepository(db_path=db_path)
+    try:
+        assert [t.id for t in upgraded.get_tracks_pending_analysis()] == ["trk_1"]
+        old = upgraded.get_analysis("trk_1").features
+        assert (old.bpm, old.integrated_lufs, old.onset_density) == (128.0, -8.5, None)
+        assert len(upgraded.get_fingerprint_records("mmfp1")) == 1  # duplicates still work meanwhile
+    finally:
+        upgraded.close()
+
+
 def test_clear_cascades_to_analysis():
     repo = SQLiteTrackRepository(db_path=":memory:")
     repo.insert_track(_track())

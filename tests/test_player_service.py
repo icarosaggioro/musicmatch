@@ -407,3 +407,49 @@ def test_play_by_id_continues_the_queue_only_when_it_was_in_progress(tones, play
     player.play_track(extra)  # ... interrupted by a track played by ID ...
     assert wait_for(lambda: "QUEUE_ENDED" in kinds(events))  # ... then the queue goes on with b
     assert [e.track.id for e in events if e.kind == "TRACK_STARTED"] == ["trk_a", "trk_extra", "trk_b"]
+
+
+
+def silent_track():
+    return Track(id="trk_x", title="x", artist="x", album="x", genre="x", duration_seconds=1, bitrate_kbps=1, bpm=1, file_path="x")
+
+
+class ShortStream:
+    def __init__(self, frames=100, channels=2):
+        self.format = type("F", (), {"sample_rate": 8000, "channels": channels})()
+        self.frames, self.channels = frames, channels
+
+    def chunks(self):
+        yield np.ones((self.frames, self.channels), dtype=np.float32)
+
+    def close(self):
+        pass
+
+
+def test_a_successor_that_raises_inside_the_device_callback_is_contained():
+    """The device callback must never raise, also when the next track takes over in it (OCR on #69)."""
+    first = _Session(silent_track(), ShortStream(), threading.Event(), lambda: 1.0, lambda s: None)
+    second = _Session(silent_track(), ShortStream(), threading.Event(), lambda: 1.0, lambda s: None)
+    first.start()
+    first.wait_prebuffer()
+    assert first.attach(second, None)
+    second.pull = lambda frames: 1 / 0
+    out = first.pull(256)
+    assert out.shape == (256, 2) and out[:100].all() and first.handed_over is second
+    assert second.error == "ZeroDivisionError: division by zero"
+    first.close()
+
+
+def test_the_seam_of_a_track_decoded_and_played_to_its_end_does_not_fit():
+    """successor_fits() with an empty buffer: the place is gone, which is a plain False (OCR on #69)."""
+    session = _Session(silent_track(), ShortStream(frames=100), threading.Event(), lambda: 1.0, lambda s: None)
+    session.start()
+    session.wait_prebuffer()
+    session.pull(256)  # everything is played and the producer is done
+    assert session._producer_done and not session._chunks and session._buffered == 0
+    following = _Session(silent_track(), ShortStream(), threading.Event(), lambda: 1.0, lambda s: None)
+    following.transition = type("T", (), {"opening": np.ones((10, 2), dtype=np.float32)})()
+    reach = int(0.05 * 8000)
+    session.successor, session._stop_frame, session.seam_checked = following, 100 + reach + 5, False  # ahead of what was played
+    assert session.successor_fits() is False
+    session.close()

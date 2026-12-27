@@ -1,6 +1,6 @@
 # 0023. An Offline, Rules-Based Mood Curator Instead of LLM Curation
 
-**Status:** Proposed.
+**Status:** Accepted. The definitions it left open, and three corrections, are in [ADR 0024](0024-mood-curator-definitions-outcomes-energy-search-and-memory.md).
 
 ## Context
 The roadmap planned Front 4 as "vibe" curation with Gemini: the model would read a request such as *"upbeat 80s songs for coding"*, fill a `mood` field for every track and assemble playlists ([issue #10](https://github.com/icarosaggioro/musicmatch/issues/10)). That design has three problems:
@@ -25,7 +25,9 @@ The owner's longer-term goal is a DJ program that takes an idea, picks the track
 - The hard parts are real engineering: a parser, a feature definition, a constrained search and a history model, each testable on its own.
 - The user must learn a small request language instead of typing free text. Its vocabulary can grow with saved definitions.
 - The energy score is a hand-made definition; it will disagree with some listeners. It is calibrated against a few dozen tracks the owner rates by hand, and the weights stay documented.
+  > *Done in [ADR 0024](0024-mood-curator-definitions-outcomes-energy-search-and-memory.md)*: 40 ratings, an agreement of 0.52, and no other weights that fit clearly better.
 - Tempo half/double errors (a known limitation of ADR 0014) affect tempo ranges: the curator treats half and double tempo as compatible when the tempo confidence is low.
+  > *Amended by [ADR 0024](0024-mood-curator-definitions-outcomes-energy-search-and-memory.md)*: confidence does not reveal these errors. The number of onsets per beat does, and doubtful tracks are used only when a set cannot be filled without them.
 - Play history before this change has no skips, so memory starts learning from the first release that logs them.
 - `google-genai` and `yt-dlp` stay as dependencies until the legacy features are removed or moved behind an optional extra.
 

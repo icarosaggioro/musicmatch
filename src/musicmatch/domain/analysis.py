@@ -12,7 +12,9 @@ from pydantic import BaseModel, Field
 
 # Bump whenever a DSP algorithm changes in a way that alters stored results: every track
 # analysed with an older version becomes pending again on the next /analyze run.
-ANALYSIS_VERSION = 1
+#   1  ADR 0014: loudness, tempo, key, fingerprint, waveform summary.
+#   2  ADR 0024: onset density, brightness, curve fullness, start and end loudness (energy score).
+ANALYSIS_VERSION = 2
 
 AnalysisStatus = Literal["OK", "ERROR"]
 AnalysisOutcome = Literal["OK", "ERROR", "SKIPPED", "CANCELLED"]
@@ -38,6 +40,12 @@ class AudioFeatures(BaseModel):
     camelot_key: Optional[str] = Field(default=None, description="Camelot wheel code, e.g. '8A'")
     key_confidence: Optional[float] = Field(default=None, ge=0, le=1, description="Key profile correlation (0..1)")
     tuning_cents: Optional[float] = Field(default=None, description="Estimated deviation from A=440 Hz in cents")
+
+    onset_density: Optional[float] = Field(default=None, ge=0, description="Rhythmic density: onsets per second")
+    brightness_hz: Optional[float] = Field(default=None, ge=0, description="Spectral centroid below 5.5 kHz in Hz")
+    curve_fullness: Optional[float] = Field(default=None, ge=0, le=1, description="Mean level of the loudness curve relative to its loud parts")
+    start_lufs: Optional[float] = Field(default=None, description="Loudness of the first 15 audible seconds in LUFS")
+    end_lufs: Optional[float] = Field(default=None, description="Loudness of the last 15 audible seconds in LUFS")
 
     fingerprint_algorithm: str = Field(..., description="Acoustic fingerprint algorithm identifier")
     fingerprint_hash: Optional[str] = Field(default=None, description="SHA-256 of the exact fingerprint (None if silent/too short)")

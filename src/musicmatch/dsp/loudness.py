@@ -15,7 +15,7 @@ parameters published with libebur128, so results match the 48 kHz reference filt
 """
 
 from dataclasses import dataclass
-from typing import List, Optional, Sequence
+from typing import List, Optional, Sequence, Tuple
 
 import numpy as np
 from scipy.signal import sosfilt
@@ -26,6 +26,7 @@ LRA_RELATIVE_GATE_LU = -20.0
 _LOUDNESS_OFFSET = -0.691
 _STEP_SECONDS = 0.1
 _BLOCK_STEPS = 4  # 400 ms momentary / gating block
+EDGE_SECONDS = 15.0  # how much of a track counts as its start and its end
 _SHORT_TERM_STEPS = 30  # 3 s short-term window (EBU Tech 3342)
 
 
@@ -140,6 +141,22 @@ class LoudnessMeter:
             loudness_range_lu=self._loudness_range(steps),
             sample_peak_dbfs=peak_dbfs,
         )
+
+    def edge_loudness(self, seconds: float = EDGE_SECONDS) -> Tuple[Optional[float], Optional[float]]:
+        """Loudness (LUFS) of the first and the last `seconds` of the audible part: how the track
+        starts and ends. Lead-in silence and the tail of a fade-out (20 LU below the integrated
+        loudness, the gate of the Loudness Range) are left out; a quiet intro is not."""
+        steps = self._steps()
+        integrated = self._integrated(steps)
+        blocks = self._windowed_power(steps, _BLOCK_STEPS)
+        if integrated is None:
+            return None, None
+        audible = np.nonzero(_power_to_lufs(blocks) > integrated + LRA_RELATIVE_GATE_LU)[0]
+        first, last = int(audible[0]), int(audible[-1]) + _BLOCK_STEPS
+        window = max(_BLOCK_STEPS, int(round(seconds / _STEP_SECONDS)))
+        edges = np.array([steps[first:min(last, first + window)].mean(), steps[max(first, last - window):last].mean()])
+        start, end = _power_to_lufs(edges)
+        return round(float(start), 2), round(float(end), 2)
 
     def _integrated(self, steps: np.ndarray) -> Optional[float]:
         blocks = self._windowed_power(steps, _BLOCK_STEPS)

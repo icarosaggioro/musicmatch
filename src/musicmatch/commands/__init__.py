@@ -3,6 +3,7 @@
 from musicmatch.commands.analyze import AnalyzeCommand
 from musicmatch.commands.base import Command, CommandContext
 from musicmatch.commands.clear import ClearCommand
+from musicmatch.commands.curate import CurateCommand, DefineCommand, WhyCommand
 from musicmatch.commands.download import DownloadCommand
 from musicmatch.commands.exit import ExitCommand
 from musicmatch.commands.help import HelpCommand
@@ -19,6 +20,7 @@ from musicmatch.commands.player import (
     QueueClearCommand,
     QueueCommand,
     QueueConsumeCommand,
+    QueueMixCommand,
     QueuePlayCommand,
     QueueRemoveCommand,
     QueueRepeatCommand,
@@ -53,6 +55,8 @@ __all__ = [
     "CommandContext",
     "CommandRegistry",
     "ClearCommand",
+    "CurateCommand",
+    "DefineCommand",
     "DownloadCommand",
     "ExitCommand",
     "HelpCommand",
@@ -80,6 +84,7 @@ __all__ = [
     "QueueClearCommand",
     "QueueCommand",
     "QueueConsumeCommand",
+    "QueueMixCommand",
     "QueuePlayCommand",
     "QueueRemoveCommand",
     "QueueRepeatCommand",
@@ -93,4 +98,5 @@ __all__ = [
     "StopCommand",
     "VersionCommand",
     "VolumeCommand",
+    "WhyCommand",
 ]

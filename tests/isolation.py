@@ -29,6 +29,7 @@ def snapshot(root: Path) -> Snapshot:
     if not root.exists():
         return None
     entries: Dict[str, Entry] = {}
+    start = len(os.path.join(str(root), ""))  # os.path.relpath() would take half of the time of a snapshot
     for current, dirs, files in os.walk(root):
         dirs[:] = sorted(
             d for d in dirs
@@ -36,7 +37,7 @@ def snapshot(root: Path) -> Snapshot:
         )
         for name in dirs:
             path = os.path.join(current, name)
-            entries[os.path.relpath(path, root)] = ("d", 0, 0)
+            entries[path[start:]] = ("d", 0, 0)
         for name in files:
             if name.startswith(SKIPPED_FILE_PREFIXES):
                 continue
@@ -45,7 +46,7 @@ def snapshot(root: Path) -> Snapshot:
                 stat = os.stat(path)
             except OSError:
                 continue  # vanished while walking
-            entries[os.path.relpath(path, root)] = ("f", stat.st_size, stat.st_mtime_ns)
+            entries[path[start:]] = ("f", stat.st_size, stat.st_mtime_ns)
     return entries
 
 

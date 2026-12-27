@@ -3,7 +3,7 @@
 > **Project**: MusicMatch
 > **Formalized**: September 2026 (status last updated December 2026)
 > **Status**: Approved for planning
-> **Architectural reference**: Builds on ADRs 0001 to 0023 and the engineering studies in `docs/`
+> **Architectural reference**: Builds on ADRs 0001 to 0025 and the engineering studies in `docs/`
 
 ---
 
@@ -25,10 +25,10 @@ With the data, persistence and harness foundations validated, this document defi
 | **Front 1: Web Ingestion & Safe Download (`yt-dlp`)** | ✅ Delivered in 0.2.0 (`/download`, `/staging`, `/promote`); legacy since ADR 0023 (needs internet) | PRs #1, #2 · leftovers (`/inspect-url`, `download_track` agent tool): issue #13 |
 | **Front 2: Acoustic DSP Engine & Real Fingerprinting** | ✅ Delivered in 0.3.0 (`/analyze`, `/audit duplicates` by audio, LUFS/BPM/key) | [ADR 0014](adr/0014-acoustic-analysis-pipeline-and-fingerprint-deduplication.md) · issues #28, #29, #30 (epic #11) |
 | **Front 3: Terminal Audio Playback (Player Engine)** | ✅ Delivered in 0.3.0 (`/play`, queue, playlists); seek: issue #39 | [ADR 0015](adr/0015-cross-platform-audio-playback-engine-and-play-queue.md) to [0018](adr/0018-saved-playlists-m3u-import-export-and-playlist-commands.md) · issue #9 |
-| **Front 4: Mood Curator (offline, rules-based)** | ⏳ Next | [ADR 0023](adr/0023-offline-rules-based-mood-curator-instead-of-llm-curation.md) · issue #10 |
+| **Front 4: Mood Curator (offline, rules-based)** | ✅ Implemented, not yet released (`/curate`, `/define`, `/why`) | [ADR 0023](adr/0023-offline-rules-based-mood-curator-instead-of-llm-curation.md), [ADR 0024](adr/0024-mood-curator-definitions-outcomes-energy-search-and-memory.md) · issue #10 |
 | **Front 5: Library Auditor, Consolidation & Safe Deletion** | ✅ Delivered in 0.2.0 (`/audit`, `/delete`, `/prune`, `/retag`, `/unindex`, `/library import \| reorganize`) | ADR 0013 |
 | **Front 6: Multi-Turn Conversational Session & Subagents (Gemini)** | ⏸ Deferred (ADR 0023) | Issue #12 |
-| **Front 7: Mixer (beat-matched transitions)** | ⏳ After Front 4 | Issue #45 |
+| **Front 7: Mixer (beat-matched transitions)** | ✅ Implemented, not yet released (`/queue-mix`) | [ADR 0025](adr/0025-mixer-beat-matched-transitions-prepared-ahead-of-time.md) · issue #45 |
 
 Issue and PR numbers refer to `icarosaggioro/musicmatch` on GitHub.
 
@@ -163,7 +163,7 @@ The application manages local audio libraries but still depends on external play
 
 ### Front 4: Mood Curator (Offline, Rules-Based)
 
-**Status:** ⏳ Next (issue #10). Replaces the earlier plan of Gemini "vibe" curation: [ADR 0023](adr/0023-offline-rules-based-mood-curator-instead-of-llm-curation.md) explains why curation is built without an AI model.
+**Status:** ✅ Implemented, not yet released (issue #10). Definitions and corrections to this plan: [ADR 0024](adr/0024-mood-curator-definitions-outcomes-energy-search-and-memory.md). The energy weights were compared with 40 tracks rated by the owner and kept; the calm end of the score is its weak side. Replaces the earlier plan of Gemini "vibe" curation: [ADR 0023](adr/0023-offline-rules-based-mood-curator-instead-of-llm-curation.md) explains why curation is built without an AI model.
 
 #### Goal
 Let the user describe a mood and its shape in a few words, for example `calm, 90-110 bpm, build to energetic over 40 min`, and get back a set from their own library that follows that shape. Everything runs on the user's machine, without internet.
@@ -176,7 +176,7 @@ Since 0.3.0 the acoustic analysis (Front 2) stores tempo, key (Camelot), loudnes
 4. **Memory from listening history:** every play is logged as finished, skipped or stopped (today only counted plays are logged). Each track gets a time-decayed score with smoothing, so one skip does not bury it. Words the user defines are saved, and every pick can be explained.
 
 #### Success bar
-For `calm, 90-110 bpm, build to energetic over 40 min` on a 10,000-track library (synthetic feature data in tests, not audio files), the curator returns a playlist within 5 seconds. It runs 40 ± 2 minutes, every track is in the tempo range, the energy follows the requested arc within a stated tolerance, at least 90% of adjacent pairs are Camelot-compatible, and nothing repeats. An unsatisfiable request names the constraint to loosen. Tempo half/double errors are handled: half and double tempo count as compatible when the tempo confidence is low.
+For `calm, 90-110 bpm, build to energetic over 40 min` on a 10,000-track library (synthetic feature data in tests, not audio files), the curator returns a playlist within 5 seconds. It runs 40 ± 2 minutes, every track is in the tempo range, the energy follows the requested arc within a stated tolerance, at least 90% of adjacent pairs are Camelot-compatible, and nothing repeats. An unsatisfiable request names the constraint to loosen. Tempo half/double errors are handled: a tempo that does not suit the number of onsets per beat is doubtful, and doubtful tracks are used only when a set cannot be filled without them. The energy tolerance is 0.10 on average and 0.20 for any track, on the 0 to 1 scale.
 
 #### Suggested order of work
 1. Log play outcomes (finished, skipped, stopped) in `play_history`.
@@ -269,16 +269,21 @@ Evolve the single-turn agent ([ADR 0003](adr/0003-didactic-incremental-evolution
 
 ### Front 7: Mixer (Beat-Matched Transitions)
 
-**Status:** ⏳ After Front 4 (issue #45).
+**Status:** ✅ Implemented, not yet released (issue #45). Definitions, measurements and limits: [ADR 0025](adr/0025-mixer-beat-matched-transitions-prepared-ahead-of-time.md). Still open: judging it by ear on real music.
 
 #### Goal
 Play the curator's set like a DJ: no silence between songs, beats aligned through each transition and keys kept compatible.
 
-#### Technical Rationale
-1. **Beat grid:** beat positions and phase for every track (Front 2 measures only the global tempo).
-2. **Tempo matching:** time-stretching during the transition, with an optional small pitch shift for key matching.
-3. **Transition point:** where to leave one song and enter the next, and how long to crossfade, using each track's loudness curve.
-4. **Real time:** the mix runs inside the existing player ([ADR 0015](adr/0015-cross-platform-audio-playback-engine-and-play-queue.md)) without underruns; this is the natural place for the Rust (PyO3) engine.
+#### What was built
+1. **Beat grid:** beats and bar starts of the two passages about to meet, found while music plays. Nothing is stored and no library has to be measured again (the earlier idea was a stored grid for every track).
+2. **Tempo matching:** both songs are stretched during the transition, without changing their pitch, while the tempo glides from one to the other. Songs whose keys clash overlap for one bar only; shifting a song to another key is not done.
+3. **Transition point:** from the loudness of the passages themselves: before the final silence or the deep part of a fade-out of one song, and from the first bar of the next.
+4. **Real time:** the transition is rendered ahead of time on a background thread, so the player ([ADR 0015](adr/0015-cross-platform-audio-playback-engine-and-play-queue.md)) only copies samples. It costs about 1.5 s of processor time per transition in Python: the Rust engine was not needed.
+
+#### Components
+* **`musicmatch.dsp.beats`** and **`musicmatch.dsp.mixing`**: the grid, the plan and the audio of a transition (pure NumPy/SciPy).
+* **`musicmatch.services.mixer`**: prepares the next track while one plays; **`musicmatch.services.player`** hands the open device over.
+* **CLI command**: `/queue-mix [on|off]`.
 
 ---
 
@@ -289,10 +294,10 @@ Play the curator's set like a DJ: no silence between songs, beats aligned throug
 | **1** | **Front 1: Web Ingestion (`yt-dlp`)** | 🟢 High | 🟡 Medium | `yt-dlp`, `ffmpeg` | ✅ Delivered |
 | **2** | **Front 3: Audio Playback (Player)** | 🟢 High | 🟡 Medium | `miniaudio` / sound backend | ✅ Delivered in 0.3.0 |
 | **3** | **Front 5: Auditor & Purge (ADR 0009)** | 🟡 Medium | 🟢 Low | SQLite / existing schema | ✅ Delivered |
-| **4** | **Front 4: Mood Curator** | 🟢 High | 🔴 High | Front 2 analysis, play history (no network) | ⏳ Next |
+| **4** | **Front 4: Mood Curator** | 🟢 High | 🔴 High | Front 2 analysis, play history (no network) | ✅ Implemented, not yet released |
 | **5** | **Front 2: DSP Engine & Fingerprint** | 🟢 High | 🔴 High | `pyacoustid`, audio libraries | ✅ Delivered in 0.3.0 |
 | **6** | **Front 6: Multi-Turn Session & Subagents** | 🟡 Medium | 🟡 Medium | `google-genai` chats / SDK | ⏸ Deferred |
-| **7** | **Front 7: Mixer** | 🟢 High | 🔴 High | Beat grid, time-stretching, Front 4 | ⏳ After Front 4 |
+| **7** | **Front 7: Mixer** | 🟢 High | 🔴 High | Beat grid, time-stretching, Front 4 | ✅ Implemented, not yet released |
 
 ---
 

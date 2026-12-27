@@ -26,7 +26,7 @@ from musicmatch.storage.schema import apply_schema
 # Current-analysis predicate shared by the pending/coverage queries: an analysis row is
 # current when it was produced by this ANALYSIS_VERSION for the exact file state (mtime and
 # size) recorded in the catalog. 'IS' keeps the comparison NULL-safe.
-_ANALYSIS_IS_CURRENT = """
+ANALYSIS_IS_CURRENT = """
     a.track_id IS NOT NULL
     AND a.analysis_version >= :version
     AND a.source_size IS t.file_size
@@ -483,7 +483,7 @@ class SQLiteTrackRepository:
         params: Dict[str, Any] = {"version": ANALYSIS_VERSION}
         where = "t.status = 'AVAILABLE'"
         if not force:
-            where += f" AND NOT ({_ANALYSIS_IS_CURRENT})"
+            where += f" AND NOT ({ANALYSIS_IS_CURRENT})"
         where += self._path_filter(path_prefix, params)
         if track_ids is not None:
             if not track_ids:
@@ -510,7 +510,7 @@ class SQLiteTrackRepository:
         sql = f"""
         SELECT COUNT(*) FROM tracks t
         LEFT JOIN track_analysis a ON a.track_id = t.id
-        WHERE t.status = 'AVAILABLE' AND NOT ({_ANALYSIS_IS_CURRENT}){self._path_filter(path_prefix, params)}
+        WHERE t.status = 'AVAILABLE' AND NOT ({ANALYSIS_IS_CURRENT}){self._path_filter(path_prefix, params)}
         """
         return int(self.conn.execute(sql, params).fetchone()[0])
 
@@ -519,8 +519,8 @@ class SQLiteTrackRepository:
         sql = f"""
         SELECT
             COUNT(*) AS available,
-            COALESCE(SUM(CASE WHEN ({_ANALYSIS_IS_CURRENT}) AND a.status = 'OK' THEN 1 ELSE 0 END), 0) AS analyzed,
-            COALESCE(SUM(CASE WHEN ({_ANALYSIS_IS_CURRENT}) AND a.status = 'ERROR' THEN 1 ELSE 0 END), 0) AS failed
+            COALESCE(SUM(CASE WHEN ({ANALYSIS_IS_CURRENT}) AND a.status = 'OK' THEN 1 ELSE 0 END), 0) AS analyzed,
+            COALESCE(SUM(CASE WHEN ({ANALYSIS_IS_CURRENT}) AND a.status = 'ERROR' THEN 1 ELSE 0 END), 0) AS failed
         FROM tracks t
         LEFT JOIN track_analysis a ON a.track_id = t.id
         WHERE t.status = 'AVAILABLE'
@@ -553,8 +553,10 @@ class SQLiteTrackRepository:
             integrated_lufs, loudness_range_lu, sample_peak_dbfs, bpm, bpm_confidence,
             musical_key, camelot_key, key_confidence, tuning_cents,
             fingerprint_algorithm, fingerprint_hash, fingerprint_frames, fingerprint,
-            waveform_peaks, waveform_rms, processing_ms
-        ) VALUES (?, ?, ?, ?, COALESCE(?, datetime('now')), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+            waveform_peaks, waveform_rms, processing_ms,
+            onset_density, brightness_hz, curve_fullness, start_lufs, end_lufs
+        ) VALUES (?, ?, ?, ?, COALESCE(?, datetime('now')), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                  ?, ?, ?, ?, ?);
         """
         written = 0
         with self.conn:
@@ -588,6 +590,11 @@ class SQLiteTrackRepository:
                         quantize(f.waveform_peaks) if f else None,
                         quantize(f.waveform_rms) if f else None,
                         f.processing_ms if f else None,
+                        f.onset_density if f else None,
+                        f.brightness_hz if f else None,
+                        f.curve_fullness if f else None,
+                        f.start_lufs if f else None,
+                        f.end_lufs if f else None,
                     ),
                 )
                 if a.status == "OK" and f is not None:
@@ -639,6 +646,11 @@ class SQLiteTrackRepository:
                 waveform_peaks=dequantize(row["waveform_peaks"]),
                 waveform_rms=dequantize(row["waveform_rms"]),
                 processing_ms=row["processing_ms"] or 0.0,
+                onset_density=row["onset_density"],
+                brightness_hz=row["brightness_hz"],
+                curve_fullness=row["curve_fullness"],
+                start_lufs=row["start_lufs"],
+                end_lufs=row["end_lufs"],
             )
         return TrackAnalysis(
             track_id=row["track_id"],
